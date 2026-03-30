@@ -37,6 +37,7 @@ DB_NAME="${DB_NAME:-tongstore}"
 BACKEND_PORT="${BACKEND_PORT:-8000}"
 FRONTEND_PORT="${FRONTEND_PORT:-3000}"
 DOMAIN="${DOMAIN:-tong.store}"
+ECOSYSTEM_FILE="${ECOSYSTEM_FILE:-$SCRIPT_DIR/ecosystem.config.js}"
 
 # ── Flags ────────────────────────────────────────────────────────────────────
 SKIP_DB=false
@@ -76,7 +77,9 @@ info "DB       : $DB_HOST:$DB_PORT / $DB_NAME"
 echo ""
 
 need_cmd psql
-need_cmd python3 || need_cmd python
+if ! command -v python3 >/dev/null 2>&1 && ! command -v python >/dev/null 2>&1; then
+  die "Required command not found: python3/python"
+fi
 
 # =============================================================================
 # PHASE 1 — PostgreSQL
@@ -284,6 +287,7 @@ phase4() {
   fi
 
   RUN mkdir -p "$NGINX_AVAILABLE"
+  RUN mkdir -p "$NGINX_ENABLED"
 
   if [[ "$DRY_RUN" == true ]]; then
     info "[DRY-RUN] Would write: $NGINX_CONF"
@@ -386,11 +390,8 @@ NGINX_EOF
 
   log "Nginx config written: $NGINX_CONF"
 
-  if [[ -L "$NGINX_ENABLED/tong.store" ]]; then
-    info "Site already linked"
-  else
-    RUN ln -sf "$NGINX_CONF" "$NGINX_ENABLED/tong.store"
-  fi
+  RUN ln -sf "$NGINX_CONF" "$NGINX_ENABLED/tong.store"
+  info "Site linked: $NGINX_ENABLED/tong.store"
 
   if nginx -t 2>&1 | grep -q "syntax is okay"; then
     nginx -s reload
@@ -412,35 +413,46 @@ phase5() {
 
   if [[ "$DRY_RUN" == true ]]; then
     info "[DRY-RUN] Would start:"
-    echo "  Backend  : cd $BACKEND_DIR && python -m uvicorn main:app --port $BACKEND_PORT --reload"
-    echo "  Frontend : cd $FRONTEND_DIR && npm start"
+    echo "  PM2      : pm2 start $ECOSYSTEM_FILE --update-env"
+    echo "  PM2 save : pm2 save"
     echo ""
     info "Access: https://$DOMAIN"
     return 0
   fi
 
-  # Kill any existing instances
-  pkill -f "uvicorn.*main:app" 2>/dev/null || true
-  pkill -f "next start"        2>/dev/null || true
+  if command -v pm2 >/dev/null 2>&1; then
+    [[ -f "$ECOSYSTEM_FILE" ]] || die "Missing PM2 config: $ECOSYSTEM_FILE"
 
-  # Start backend
-  info "Starting FastAPI on :$BACKEND_PORT ..."
-  cd "$BACKEND_DIR"
-  nohup python -m uvicorn main:app \
-    --host 0.0.0.0 --port "$BACKEND_PORT" \
-    > /tmp/tongstore_backend.log 2>&1 &
-  echo $! > /tmp/tongstore_backend.pid
-  log "Backend PID $(cat /tmp/tongstore_backend.pid)"
+    info "Starting services via PM2 ecosystem..."
+    BACKEND_PORT="$BACKEND_PORT" FRONTEND_PORT="$FRONTEND_PORT" RUN pm2 start "$ECOSYSTEM_FILE" --update-env
+    RUN pm2 save || warn "pm2 save failed (you can run it manually)"
+    log "PM2 services started"
+  else
+    warn "pm2 not found — fallback to nohup mode"
 
-  # Start frontend
-  info "Starting Next.js on :$FRONTEND_PORT ..."
-  cd "$FRONTEND_DIR"
-  nohup npm start \
-    > /tmp/tongstore_frontend.log 2>&1 &
-  echo $! > /tmp/tongstore_frontend.pid
-  log "Frontend PID $(cat /tmp/tongstore_frontend.pid)"
+    # Kill any existing instances
+    pkill -f "uvicorn.*main:app" 2>/dev/null || true
+    pkill -f "next start"        2>/dev/null || true
 
-  cd "$SCRIPT_DIR"
+    # Start backend
+    info "Starting FastAPI on :$BACKEND_PORT ..."
+    cd "$BACKEND_DIR"
+    nohup python -m uvicorn main:app \
+      --host 0.0.0.0 --port "$BACKEND_PORT" \
+      > /tmp/tongstore_backend.log 2>&1 &
+    echo $! > /tmp/tongstore_backend.pid
+    log "Backend PID $(cat /tmp/tongstore_backend.pid)"
+
+    # Start frontend
+    info "Starting Next.js on :$FRONTEND_PORT ..."
+    cd "$FRONTEND_DIR"
+    nohup npm start \
+      > /tmp/tongstore_frontend.log 2>&1 &
+    echo $! > /tmp/tongstore_frontend.pid
+    log "Frontend PID $(cat /tmp/tongstore_frontend.pid)"
+
+    cd "$SCRIPT_DIR"
+  fi
 
   # Wait for ready
   echo ""
@@ -471,8 +483,14 @@ phase5() {
   echo -e "  📚  API Docs : ${CYAN}http://localhost:$BACKEND_PORT/docs${RESET}"
   echo ""
   echo -e "  Logs:"
-  echo -e "    Backend  → tail -f /tmp/tongstore_backend.log"
-  echo -e "    Frontend → tail -f /tmp/tongstore_frontend.log"
+  if command -v pm2 >/dev/null 2>&1; then
+    echo -e "    PM2 all  → pm2 logs"
+    echo -e "    Backend  → pm2 logs tongstore-backend"
+    echo -e "    Frontend → pm2 logs tongstore-frontend"
+  else
+    echo -e "    Backend  → tail -f /tmp/tongstore_backend.log"
+    echo -e "    Frontend → tail -f /tmp/tongstore_frontend.log"
+  fi
   echo -e "    Nginx    → tail -f /var/log/nginx/tongstore_error.log"
   echo ""
 }

@@ -1,4 +1,6 @@
 const isWin = process.platform === 'win32';
+const backendPort = process.env.BACKEND_PORT || '8000';
+const frontendPort = process.env.FRONTEND_PORT || '3000';
 
 module.exports = {
   apps: [
@@ -7,14 +9,15 @@ module.exports = {
       cwd: './backend',
       script: isWin ? 'cmd.exe' : './.venv/bin/python',
       args: isWin
-        ? '/c ".\\.venv\\Scripts\\python.exe -m uvicorn main:app --host 0.0.0.0 --port 8000"'
-        : '-m uvicorn main:app --host 0.0.0.0 --port 8000',
+        ? `/c ".\\.venv\\Scripts\\python.exe -m uvicorn main:app --host 0.0.0.0 --port ${backendPort}"`
+        : `-m uvicorn main:app --host 0.0.0.0 --port ${backendPort}`,
       interpreter: 'none',
       autorestart: true,
       watch: false,
       max_restarts: 10,
       env: {
         PYTHONUNBUFFERED: '1',
+        NODE_ENV: 'production',
       },
     },
     {
@@ -33,10 +36,19 @@ module.exports = {
       },
     },
     {
-      name: "tongstore-frontend",
-      script: "cmd.exe",
-      args: "/c pnpm run dev -p 3033",
-      cwd: "D:/tongstore/frontend",
+      name: 'tongstore-frontend',
+      cwd: './frontend',
+      script: isWin ? 'cmd.exe' : 'npm',
+      args: isWin
+        ? `/c "npm start -- -p ${frontendPort}"`
+        : `start -- -p ${frontendPort}`,
+      interpreter: 'none',
+      autorestart: true,
+      watch: false,
+      max_restarts: 10,
+      env: {
+        NODE_ENV: 'production',
+      },
     },
   ],
 };
