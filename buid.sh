@@ -31,11 +31,11 @@ NGINX_CONF="$NGINX_AVAILABLE/tong.store"
 # ── Config from .env ─────────────────────────────────────────────────────────
 DB_HOST="${DB_HOST:-localhost}"
 DB_PORT="${DB_PORT:-5432}"
-DB_USER="${DB_USER:-postgres}"
-DB_PASS="${DB_PASS:-123456}"
+DB_USER="${DB_USER:-postges}"
+DB_PASS="${DB_PASS:-Aa!@#$%^}"
 DB_NAME="${DB_NAME:-tongstore}"
 BACKEND_PORT="${BACKEND_PORT:-8000}"
-FRONTEND_PORT="${FRONTEND_PORT:-3000}"
+FRONTEND_PORT="${FRONTEND_PORT:-3033}"
 DOMAIN="${DOMAIN:-tong.store}"
 ECOSYSTEM_FILE="${ECOSYSTEM_FILE:-$SCRIPT_DIR/ecosystem.config.js}"
 
@@ -64,6 +64,11 @@ need_cmd() {
   command -v "$1" >/dev/null 2>&1 || die "Required command not found: $1"
 }
 
+sql_escape() {
+  # Escape single quotes for SQL string literals.
+  printf "%s" "$1" | sed "s/'/''/g"
+}
+
 # ── Pre-flight ────────────────────────────────────────────────────────────────
 echo ""
 echo -e "${BOLD}═══════════════════════════════════════════════════════════${RESET}"
@@ -76,7 +81,6 @@ info "Frontend : http://localhost:$FRONTEND_PORT"
 info "DB       : $DB_HOST:$DB_PORT / $DB_NAME"
 echo ""
 
-need_cmd psql
 if ! command -v python3 >/dev/null 2>&1 && ! command -v python >/dev/null 2>&1; then
   die "Required command not found: python3/python"
 fi
@@ -88,14 +92,50 @@ phase1() {
   echo ""
   echo -e "${BOLD}── Phase 1: PostgreSQL ───────────────────────────────────────${RESET}"
 
-  if [[ "$SKIP_DB" != true ]]; then
-    if PGPASSWORD="$DB_PASS" psql -h "$DB_HOST" -p "$DB_PORT" -U "$DB_USER" -tc \
-         "SELECT 1 FROM pg_database WHERE datname = '$DB_NAME'" | grep -q 1; then
-      info "Database '$DB_NAME' already exists — skipping CREATE"
+  if ! command -v psql >/dev/null 2>&1; then
+    warn "psql not found — installing PostgreSQL server/client..."
+    if command -v apt-get >/dev/null 2>&1; then
+      RUN sudo apt-get update
+      RUN sudo apt-get install -y postgresql postgresql-contrib
+    elif command -v dnf >/dev/null 2>&1; then
+      RUN sudo dnf install -y postgresql postgresql-server
+      RUN sudo postgresql-setup --initdb || true
+    elif command -v yum >/dev/null 2>&1; then
+      RUN sudo yum install -y postgresql-server postgresql-contrib
+      RUN sudo postgresql-setup initdb || true
     else
-      RUN PGPASSWORD="$DB_PASS" psql -h "$DB_HOST" -p "$DB_PORT" -U "$DB_USER" \
-            -c "CREATE DATABASE $DB_NAME;"
-      log "Database '$DB_NAME' created"
+      die "Unsupported package manager. Install PostgreSQL manually."
+    fi
+  fi
+
+  if command -v systemctl >/dev/null 2>&1; then
+    RUN sudo systemctl enable postgresql || true
+    RUN sudo systemctl start postgresql || true
+  fi
+
+  if [[ "$SKIP_DB" != true ]]; then
+    local db_user_esc db_pass_esc db_name_esc
+    db_user_esc="$(sql_escape "$DB_USER")"
+    db_pass_esc="$(sql_escape "$DB_PASS")"
+    db_name_esc="$(sql_escape "$DB_NAME")"
+
+    info "Ensuring PostgreSQL role '$DB_USER' exists..."
+    RUN sudo -u postgres psql -v ON_ERROR_STOP=1 -d postgres -c \
+      "DO \$\$ BEGIN
+         IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = '$db_user_esc') THEN
+           CREATE ROLE \"$DB_USER\" WITH LOGIN PASSWORD '$db_pass_esc' CREATEDB;
+         ELSE
+           ALTER ROLE \"$DB_USER\" WITH LOGIN PASSWORD '$db_pass_esc' CREATEDB;
+         END IF;
+       END \$\$;"
+    log "Role '$DB_USER' is ready"
+
+    if sudo -u postgres psql -d postgres -tAc "SELECT 1 FROM pg_database WHERE datname = '$db_name_esc'" | grep -q 1; then
+      info "Database '$DB_NAME' already exists — ensuring owner"
+      RUN sudo -u postgres psql -d postgres -c "ALTER DATABASE \"$DB_NAME\" OWNER TO \"$DB_USER\";"
+    else
+      RUN sudo -u postgres psql -d postgres -c "CREATE DATABASE \"$DB_NAME\" OWNER \"$DB_USER\";"
+      log "Database '$DB_NAME' created with owner '$DB_USER'"
     fi
   else
     info "Skipping DB creation (--skip-db)"
