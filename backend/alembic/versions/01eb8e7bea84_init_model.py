@@ -1,8 +1,8 @@
 """init model
 
-Revision ID: 984658e883c2
+Revision ID: 01eb8e7bea84
 Revises: 
-Create Date: 2026-03-26 18:28:57.764796
+Create Date: 2026-03-30 17:49:52.976400
 
 """
 from typing import Sequence, Union
@@ -12,7 +12,7 @@ import sqlalchemy as sa
 
 
 # revision identifiers, used by Alembic.
-revision: str = '984658e883c2'
+revision: str = '01eb8e7bea84'
 down_revision: Union[str, Sequence[str], None] = None
 branch_labels: Union[str, Sequence[str], None] = None
 depends_on: Union[str, Sequence[str], None] = None
@@ -26,28 +26,34 @@ def upgrade() -> None:
     sa.Column('slug', sa.String(length=100), nullable=False),
     sa.Column('title', sa.String(length=200), nullable=False),
     sa.Column('id', sa.String(length=36), nullable=False),
-    sa.Column('deleted_at', sa.DateTime(), nullable=True),
-    sa.Column('created_at', sa.DateTime(), nullable=False),
-    sa.Column('updated_at', sa.DateTime(), nullable=False),
+    sa.Column('deleted_at', sa.DateTime(timezone=True), nullable=True),
+    sa.Column('created_at', sa.DateTime(timezone=True), nullable=False),
+    sa.Column('updated_at', sa.DateTime(timezone=True), nullable=False),
     sa.PrimaryKeyConstraint('id')
     )
     op.create_index(op.f('ix_categories_name'), 'categories', ['name'], unique=True)
     op.create_index(op.f('ix_categories_slug'), 'categories', ['slug'], unique=True)
     op.create_table('customers',
-    sa.Column('email', sa.String(length=255), nullable=False),
-    sa.Column('hashed_password', sa.String(length=255), nullable=False),
+    sa.Column('email', sa.String(length=255), nullable=True),
+    sa.Column('hashed_password', sa.String(length=255), nullable=True),
+    sa.Column('google_id', sa.String(length=255), nullable=True),
     sa.Column('full_name', sa.String(length=100), nullable=False),
     sa.Column('phone', sa.String(length=20), nullable=True),
     sa.Column('address', sa.String(length=500), nullable=True),
+    sa.Column('province', sa.String(length=100), nullable=True),
+    sa.Column('district', sa.String(length=100), nullable=True),
+    sa.Column('ward', sa.String(length=100), nullable=True),
     sa.Column('role', sa.Enum('ADMIN', 'USER', name='userrole'), nullable=False),
     sa.Column('status', sa.Enum('ACTIVE', 'INACTIVE', 'BANNED', name='userstatus'), nullable=False),
     sa.Column('id', sa.String(length=36), nullable=False),
-    sa.Column('deleted_at', sa.DateTime(), nullable=True),
-    sa.Column('created_at', sa.DateTime(), nullable=False),
-    sa.Column('updated_at', sa.DateTime(), nullable=False),
+    sa.Column('deleted_at', sa.DateTime(timezone=True), nullable=True),
+    sa.Column('created_at', sa.DateTime(timezone=True), nullable=False),
+    sa.Column('updated_at', sa.DateTime(timezone=True), nullable=False),
     sa.PrimaryKeyConstraint('id')
     )
     op.create_index(op.f('ix_customers_email'), 'customers', ['email'], unique=True)
+    op.create_index(op.f('ix_customers_google_id'), 'customers', ['google_id'], unique=True)
+    op.create_index(op.f('ix_customers_phone'), 'customers', ['phone'], unique=True)
     op.create_table('settings',
     sa.Column('key', sa.String(length=100), nullable=False),
     sa.Column('value', sa.Text(), nullable=True),
@@ -55,9 +61,9 @@ def upgrade() -> None:
     sa.Column('group', sa.String(length=50), nullable=False),
     sa.Column('is_active', sa.Boolean(), nullable=False),
     sa.Column('id', sa.String(length=36), nullable=False),
-    sa.Column('deleted_at', sa.DateTime(), nullable=True),
-    sa.Column('created_at', sa.DateTime(), nullable=False),
-    sa.Column('updated_at', sa.DateTime(), nullable=False),
+    sa.Column('deleted_at', sa.DateTime(timezone=True), nullable=True),
+    sa.Column('created_at', sa.DateTime(timezone=True), nullable=False),
+    sa.Column('updated_at', sa.DateTime(timezone=True), nullable=False),
     sa.PrimaryKeyConstraint('id')
     )
     op.create_index(op.f('ix_settings_key'), 'settings', ['key'], unique=True)
@@ -69,9 +75,9 @@ def upgrade() -> None:
     sa.Column('is_active', sa.Boolean(), nullable=False),
     sa.Column('sort_order', sa.Integer(), nullable=False),
     sa.Column('id', sa.String(length=36), nullable=False),
-    sa.Column('deleted_at', sa.DateTime(), nullable=True),
-    sa.Column('created_at', sa.DateTime(), nullable=False),
-    sa.Column('updated_at', sa.DateTime(), nullable=False),
+    sa.Column('deleted_at', sa.DateTime(timezone=True), nullable=True),
+    sa.Column('created_at', sa.DateTime(timezone=True), nullable=False),
+    sa.Column('updated_at', sa.DateTime(timezone=True), nullable=False),
     sa.PrimaryKeyConstraint('id')
     )
     op.create_table('stock_adjustments',
@@ -83,19 +89,20 @@ def upgrade() -> None:
     sa.Column('stock_after', sa.Integer(), nullable=False),
     sa.Column('note', sa.String(length=500), nullable=True),
     sa.Column('id', sa.String(length=36), nullable=False),
-    sa.Column('deleted_at', sa.DateTime(), nullable=True),
-    sa.Column('created_at', sa.DateTime(), nullable=False),
-    sa.Column('updated_at', sa.DateTime(), nullable=False),
+    sa.Column('deleted_at', sa.DateTime(timezone=True), nullable=True),
+    sa.Column('created_at', sa.DateTime(timezone=True), nullable=False),
+    sa.Column('updated_at', sa.DateTime(timezone=True), nullable=False),
     sa.PrimaryKeyConstraint('id')
     )
     op.create_index(op.f('ix_stock_adjustments_admin_id'), 'stock_adjustments', ['admin_id'], unique=False)
     op.create_index(op.f('ix_stock_adjustments_product_id'), 'stock_adjustments', ['product_id'], unique=False)
     op.create_table('units',
     sa.Column('name', sa.String(length=50), nullable=False),
+    sa.Column('type', sa.String(length=20), server_default='default', nullable=False),
     sa.Column('id', sa.String(length=36), nullable=False),
-    sa.Column('deleted_at', sa.DateTime(), nullable=True),
-    sa.Column('created_at', sa.DateTime(), nullable=False),
-    sa.Column('updated_at', sa.DateTime(), nullable=False),
+    sa.Column('deleted_at', sa.DateTime(timezone=True), nullable=True),
+    sa.Column('created_at', sa.DateTime(timezone=True), nullable=False),
+    sa.Column('updated_at', sa.DateTime(timezone=True), nullable=False),
     sa.PrimaryKeyConstraint('id'),
     sa.UniqueConstraint('name')
     )
@@ -106,15 +113,15 @@ def upgrade() -> None:
     sa.Column('role', sa.Enum('ADMIN', 'USER', name='userrole'), nullable=False),
     sa.Column('status', sa.Enum('ACTIVE', 'INACTIVE', 'BANNED', name='userstatus'), nullable=False),
     sa.Column('id', sa.String(length=36), nullable=False),
-    sa.Column('deleted_at', sa.DateTime(), nullable=True),
-    sa.Column('created_at', sa.DateTime(), nullable=False),
-    sa.Column('updated_at', sa.DateTime(), nullable=False),
+    sa.Column('deleted_at', sa.DateTime(timezone=True), nullable=True),
+    sa.Column('created_at', sa.DateTime(timezone=True), nullable=False),
+    sa.Column('updated_at', sa.DateTime(timezone=True), nullable=False),
     sa.PrimaryKeyConstraint('id')
     )
     op.create_index(op.f('ix_users_email'), 'users', ['email'], unique=True)
     op.create_table('orders',
     sa.Column('customer_id', sa.String(length=36), nullable=True),
-    sa.Column('status', sa.Enum('cancelled', 'pending', 'confirmed', 'shipping', 'delivered', name='orderstatus', native_enum=False), nullable=False),
+    sa.Column('status', sa.Enum('cancelled', 'pending', 'ordering', 'confirmed', 'shipping', 'delivered', name='orderstatus', native_enum=False), nullable=False),
     sa.Column('subtotal', sa.Integer(), nullable=False),
     sa.Column('tax', sa.Integer(), nullable=False),
     sa.Column('total', sa.Integer(), nullable=False),
@@ -122,9 +129,9 @@ def upgrade() -> None:
     sa.Column('customer_phone', sa.String(length=20), nullable=True),
     sa.Column('customer_address', sa.String(length=500), nullable=True),
     sa.Column('id', sa.String(length=36), nullable=False),
-    sa.Column('deleted_at', sa.DateTime(), nullable=True),
-    sa.Column('created_at', sa.DateTime(), nullable=False),
-    sa.Column('updated_at', sa.DateTime(), nullable=False),
+    sa.Column('deleted_at', sa.DateTime(timezone=True), nullable=True),
+    sa.Column('created_at', sa.DateTime(timezone=True), nullable=False),
+    sa.Column('updated_at', sa.DateTime(timezone=True), nullable=False),
     sa.ForeignKeyConstraint(['customer_id'], ['customers.id'], ),
     sa.PrimaryKeyConstraint('id')
     )
@@ -141,9 +148,9 @@ def upgrade() -> None:
     sa.Column('stock_quantity', sa.Integer(), nullable=False),
     sa.Column('default_unit', sa.String(length=50), nullable=False),
     sa.Column('id', sa.String(length=36), nullable=False),
-    sa.Column('deleted_at', sa.DateTime(), nullable=True),
-    sa.Column('created_at', sa.DateTime(), nullable=False),
-    sa.Column('updated_at', sa.DateTime(), nullable=False),
+    sa.Column('deleted_at', sa.DateTime(timezone=True), nullable=True),
+    sa.Column('created_at', sa.DateTime(timezone=True), nullable=False),
+    sa.Column('updated_at', sa.DateTime(timezone=True), nullable=False),
     sa.ForeignKeyConstraint(['category_id'], ['categories.id'], ),
     sa.PrimaryKeyConstraint('id')
     )
@@ -154,15 +161,17 @@ def upgrade() -> None:
     op.create_table('order_items',
     sa.Column('order_id', sa.String(length=36), nullable=False),
     sa.Column('product_id', sa.String(length=36), nullable=False),
+    sa.Column('unit_id', sa.String(length=36), nullable=False),
     sa.Column('quantity', sa.Integer(), nullable=False),
     sa.Column('size', sa.String(length=20), nullable=True),
     sa.Column('price_at_purchase', sa.Integer(), nullable=False),
     sa.Column('id', sa.String(length=36), nullable=False),
-    sa.Column('deleted_at', sa.DateTime(), nullable=True),
-    sa.Column('created_at', sa.DateTime(), nullable=False),
-    sa.Column('updated_at', sa.DateTime(), nullable=False),
+    sa.Column('deleted_at', sa.DateTime(timezone=True), nullable=True),
+    sa.Column('created_at', sa.DateTime(timezone=True), nullable=False),
+    sa.Column('updated_at', sa.DateTime(timezone=True), nullable=False),
     sa.ForeignKeyConstraint(['order_id'], ['orders.id'], ),
     sa.ForeignKeyConstraint(['product_id'], ['products.id'], ),
+    sa.ForeignKeyConstraint(['unit_id'], ['units.id'], ),
     sa.PrimaryKeyConstraint('id')
     )
     op.create_table('product_media',
@@ -173,27 +182,30 @@ def upgrade() -> None:
     sa.Column('position', sa.Integer(), nullable=False),
     sa.Column('is_active', sa.Boolean(), nullable=False),
     sa.Column('id', sa.String(length=36), nullable=False),
-    sa.Column('deleted_at', sa.DateTime(), nullable=True),
-    sa.Column('created_at', sa.DateTime(), nullable=False),
-    sa.Column('updated_at', sa.DateTime(), nullable=False),
+    sa.Column('deleted_at', sa.DateTime(timezone=True), nullable=True),
+    sa.Column('created_at', sa.DateTime(timezone=True), nullable=False),
+    sa.Column('updated_at', sa.DateTime(timezone=True), nullable=False),
     sa.ForeignKeyConstraint(['product_id'], ['products.id'], ondelete='CASCADE'),
     sa.PrimaryKeyConstraint('id')
     )
     op.create_index(op.f('ix_product_media_product_id'), 'product_media', ['product_id'], unique=False)
     op.create_table('product_units',
     sa.Column('product_id', sa.String(length=36), nullable=False),
+    sa.Column('unit_default_id', sa.String(length=36), nullable=False),
     sa.Column('unit_id', sa.String(length=36), nullable=False),
     sa.Column('quantity_per_unit', sa.Integer(), nullable=False),
     sa.Column('is_default', sa.Boolean(), nullable=False),
     sa.Column('id', sa.String(length=36), nullable=False),
-    sa.Column('deleted_at', sa.DateTime(), nullable=True),
-    sa.Column('created_at', sa.DateTime(), nullable=False),
-    sa.Column('updated_at', sa.DateTime(), nullable=False),
+    sa.Column('deleted_at', sa.DateTime(timezone=True), nullable=True),
+    sa.Column('created_at', sa.DateTime(timezone=True), nullable=False),
+    sa.Column('updated_at', sa.DateTime(timezone=True), nullable=False),
     sa.ForeignKeyConstraint(['product_id'], ['products.id'], ),
+    sa.ForeignKeyConstraint(['unit_default_id'], ['units.id'], ),
     sa.ForeignKeyConstraint(['unit_id'], ['units.id'], ),
     sa.PrimaryKeyConstraint('id')
     )
     op.create_index(op.f('ix_product_units_product_id'), 'product_units', ['product_id'], unique=False)
+    op.create_index(op.f('ix_product_units_unit_default_id'), 'product_units', ['unit_default_id'], unique=False)
     op.create_index(op.f('ix_product_units_unit_id'), 'product_units', ['unit_id'], unique=False)
     # ### end Alembic commands ###
 
@@ -202,6 +214,7 @@ def downgrade() -> None:
     """Downgrade schema."""
     # ### commands auto generated by Alembic - please adjust! ###
     op.drop_index(op.f('ix_product_units_unit_id'), table_name='product_units')
+    op.drop_index(op.f('ix_product_units_unit_default_id'), table_name='product_units')
     op.drop_index(op.f('ix_product_units_product_id'), table_name='product_units')
     op.drop_table('product_units')
     op.drop_index(op.f('ix_product_media_product_id'), table_name='product_media')
@@ -222,6 +235,8 @@ def downgrade() -> None:
     op.drop_table('slides')
     op.drop_index(op.f('ix_settings_key'), table_name='settings')
     op.drop_table('settings')
+    op.drop_index(op.f('ix_customers_phone'), table_name='customers')
+    op.drop_index(op.f('ix_customers_google_id'), table_name='customers')
     op.drop_index(op.f('ix_customers_email'), table_name='customers')
     op.drop_table('customers')
     op.drop_index(op.f('ix_categories_slug'), table_name='categories')
