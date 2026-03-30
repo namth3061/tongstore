@@ -32,7 +32,7 @@ NGINX_CONF="$NGINX_AVAILABLE/tong.store"
 DB_HOST="${DB_HOST:-localhost}"
 DB_PORT="${DB_PORT:-5432}"
 DB_USER="${DB_USER:-postges}"
-DB_PASS="${DB_PASS:-Aa!@#$%^}"
+DB_PASS="${DB_PASS:-Aa123456}"
 DB_NAME="${DB_NAME:-tongstore}"
 BACKEND_PORT="${BACKEND_PORT:-8000}"
 FRONTEND_PORT="${FRONTEND_PORT:-3033}"
@@ -131,12 +131,18 @@ phase1() {
     log "Role '$DB_USER' is ready"
 
     if sudo -u postgres psql -d postgres -tAc "SELECT 1 FROM pg_database WHERE datname = '$db_name_esc'" | grep -q 1; then
-      info "Database '$DB_NAME' already exists — ensuring owner"
-      RUN sudo -u postgres psql -d postgres -c "ALTER DATABASE \"$DB_NAME\" OWNER TO \"$DB_USER\";"
-    else
-      RUN sudo -u postgres psql -d postgres -c "CREATE DATABASE \"$DB_NAME\" OWNER \"$DB_USER\";"
-      log "Database '$DB_NAME' created with owner '$DB_USER'"
+      warn "Database '$DB_NAME' exists — dropping it first"
+      RUN sudo -u postgres psql -v ON_ERROR_STOP=1 -d postgres -c \
+        "SELECT pg_terminate_backend(pid)
+         FROM pg_stat_activity
+         WHERE datname = '$db_name_esc'
+           AND pid <> pg_backend_pid();"
+      RUN sudo -u postgres psql -v ON_ERROR_STOP=1 -d postgres -c "DROP DATABASE \"$DB_NAME\";"
+      log "Database '$DB_NAME' dropped"
     fi
+
+    RUN sudo -u postgres psql -v ON_ERROR_STOP=1 -d postgres -c "CREATE DATABASE \"$DB_NAME\" OWNER \"$DB_USER\";"
+    log "Database '$DB_NAME' created with owner '$DB_USER'"
   else
     info "Skipping DB creation (--skip-db)"
   fi
