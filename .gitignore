@@ -1,0 +1,11 @@
+/backend/.venv
+/backend/.env
+/frontend/node_modules
+/frontend/.next
+/frontend/.env.local
+.idea
+/.claude
+/.pytest_cache
+/.sixth
+/tests
+api_spec.json

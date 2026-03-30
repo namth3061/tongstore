@@ -1,0 +1,53 @@
+import sys
+
+from celery import Celery
+
+from config import settings
+
+IS_WINDOWS = sys.platform == "win32"
+WORKER_POOL = "solo" if IS_WINDOWS else "prefork"
+WORKER_CONCURRENCY = 1 if IS_WINDOWS else 4
+
+
+def _redis_backend_url(redis_url: str) -> str:
+    # Use DB 1 as Celery result backend when broker is DB 0.
+    if redis_url.endswith("/0"):
+        return f"{redis_url[:-2]}/1"
+    return redis_url
+
+
+include_files = [
+    "tasks.product_tasks",
+]
+
+# RUN COMMAND (Windows):
+# celery -A celery_app.celery_app worker --loglevel=info --pool=solo -Q product_quantity_queue
+# RUN COMMAND (Linux/Mac):
+# celery -A celery_app.celery_app worker --loglevel=info -Q product_quantity_queue -c 4
+
+celery_app = Celery(
+    "tasks",
+    broker=settings.REDIS_URL,
+    backend=_redis_backend_url(settings.REDIS_URL),
+    include=include_files,
+)
+
+celery_app.conf.update(
+    result_expires=180,
+    task_ignore_result=True,
+    task_serializer="pickle",
+    result_serializer="pickle",
+    accept_content=["pickle", "json"],
+    worker_prefetch_multiplier=1,
+    worker_pool=WORKER_POOL,
+    worker_concurrency=WORKER_CONCURRENCY,
+    # Ensure the actual task name used in tasks/product_tasks.py
+    # is routed to the same queue consumed by worker (-Q product_quantity_queue).
+    task_routes={
+        "stock.sync": {"queue": "product_quantity_queue"},
+    },
+    task_default_queue="product_quantity_queue",
+    timezone="UTC",
+    enable_utc=True,
+)
+
