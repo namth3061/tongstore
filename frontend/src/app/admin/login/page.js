@@ -5,7 +5,12 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useAdminAuth } from '@/presentation/contexts/AdminAuthContext';
 import { Eye, EyeOff, Loader2, ArrowRight } from 'lucide-react';
-import { loadRecaptchaScript, executeRecaptcha } from '@/lib/recaptcha';
+import {
+  loadRecaptchaScript,
+  executeRecaptcha,
+  isRecaptchaConfigured,
+  isPublicDebug,
+} from '@/lib/recaptcha';
 
 export default function AdminLoginPage() {
   const router = useRouter();
@@ -17,7 +22,12 @@ export default function AdminLoginPage() {
   const [showPassword, setShowPassword]  = useState(false);
   const [mounted,      setMounted]       = useState(false);
 
-  useEffect(() => { setMounted(true); loadRecaptchaScript(); }, []);
+  useEffect(() => {
+    setMounted(true);
+    if (isRecaptchaConfigured()) {
+      loadRecaptchaScript().catch(() => {});
+    }
+  }, []);
 
   useEffect(() => {
     if (mounted && !loading && isAuthenticated) router.push('/admin');
@@ -209,6 +219,59 @@ export default function AdminLoginPage() {
                 <><span>Đăng nhập Admin</span> <ArrowRight size={16} /></>
               )}
             </button>
+
+            {isPublicDebug() && isRecaptchaConfigured() && (
+              <p className="text-[11px] sm:text-xs text-gray-400 text-center mt-4 leading-relaxed px-1">
+                reCAPTCHA v3 xác minh <span className="font-medium text-gray-500">tự động</span> khi bạn đăng nhập
+                (không có ô tích). Trang này được bảo vệ bởi reCAPTCHA; áp dụng{' '}
+                <a
+                  href="https://policies.google.com/privacy"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="text-[#00ab56] hover:underline"
+                >
+                  Chính sách quyền riêng tư
+                </a>{' '}
+                và{' '}
+                <a
+                  href="https://policies.google.com/terms"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="text-[#00ab56] hover:underline"
+                >
+                  Điều khoản dịch vụ
+                </a>{' '}
+                của Google. Biểu tượng reCAPTCHA có thể hiển thị góc phải màn hình.
+              </p>
+            )}
+            {isPublicDebug() && !isRecaptchaConfigured() && (
+              <p className="text-[11px] text-amber-700 text-center mt-4 bg-amber-50 border border-amber-100 rounded-xl px-3 py-2">
+                reCAPTCHA chưa bật: thiếu <code className="text-[10px]">NEXT_PUBLIC_RECAPTCHA_SITE_KEY</code> lúc
+                build/deploy. Thêm biến này và build lại frontend; trong Google Admin thêm domain{' '}
+                <code className="text-[10px]">tongsport.com</code>.
+              </p>
+            )}
+            {!isPublicDebug() && isRecaptchaConfigured() && (
+              <p className="text-[10px] text-gray-400 text-center mt-4 leading-relaxed">
+                <a
+                  href="https://policies.google.com/privacy"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="text-gray-500 hover:text-[#00ab56] hover:underline"
+                >
+                  Privacy
+                </a>
+                {' · '}
+                <a
+                  href="https://policies.google.com/terms"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="text-gray-500 hover:text-[#00ab56] hover:underline"
+                >
+                  Terms
+                </a>
+              </p>
+            )}
           </form>
 
           {/* Footer */}
