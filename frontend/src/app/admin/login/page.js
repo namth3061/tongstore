@@ -4,12 +4,11 @@ import { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useAdminAuth } from '@/presentation/contexts/AdminAuthContext';
-import { Eye, EyeOff, Loader2, ArrowRight } from 'lucide-react';
+import { Eye, EyeOff, Loader2, ArrowRight, ShieldCheck, ShieldAlert, ShieldOff } from 'lucide-react';
 import {
   loadRecaptchaScript,
   executeRecaptcha,
   isRecaptchaConfigured,
-  isPublicDebug,
 } from '@/lib/recaptcha';
 
 export default function AdminLoginPage() {
@@ -21,12 +20,24 @@ export default function AdminLoginPage() {
   const [submitting,    setSubmitting]    = useState(false);
   const [showPassword, setShowPassword]  = useState(false);
   const [mounted,      setMounted]       = useState(false);
+  const [recaptchaStatus, setRecaptchaStatus] = useState(
+    /** @type {'loading' | 'ready' | 'error' | 'nocfg'} */ (
+      isRecaptchaConfigured() ? 'loading' : 'nocfg'
+    ),
+  );
 
   useEffect(() => {
     setMounted(true);
-    if (isRecaptchaConfigured()) {
-      loadRecaptchaScript().catch(() => {});
-    }
+    if (!isRecaptchaConfigured()) return;
+    loadRecaptchaScript()
+      .then(() => {
+        if (typeof window !== 'undefined' && window.grecaptcha?.ready) {
+          window.grecaptcha.ready(() => setRecaptchaStatus('ready'));
+        } else {
+          setRecaptchaStatus('ready');
+        }
+      })
+      .catch(() => setRecaptchaStatus('error'));
   }, []);
 
   useEffect(() => {
@@ -220,6 +231,45 @@ export default function AdminLoginPage() {
               )}
             </button>
 
+            {/* Visible status — v3 has no checkbox; curl/API calls do not run JS so no “captcha UI” there */}
+            {recaptchaStatus === 'loading' && (
+              <div
+                className="mt-4 flex items-center justify-center gap-2 rounded-2xl border border-gray-100 bg-gray-50 px-3 py-2.5 text-xs text-gray-600"
+                role="status"
+                aria-live="polite"
+              >
+                <Loader2 size={16} className="animate-spin text-[#00ab56] shrink-0" />
+                <span>Đang tải reCAPTCHA v3…</span>
+              </div>
+            )}
+            {recaptchaStatus === 'ready' && (
+              <div className="mt-4 flex items-center justify-center gap-2 rounded-2xl border border-emerald-100 bg-emerald-50/80 px-3 py-2.5 text-xs text-emerald-800">
+                <ShieldCheck size={16} className="shrink-0 text-emerald-600" aria-hidden />
+                <span>
+                  <span className="font-semibold">reCAPTCHA v3</span>
+                  {' — '}
+                  đã sẵn sàng; khi bấm đăng nhập hệ thống lấy token tự động (không có ô tích).
+                </span>
+              </div>
+            )}
+            {recaptchaStatus === 'error' && (
+              <div className="mt-4 flex items-center justify-center gap-2 rounded-2xl border border-red-100 bg-red-50 px-3 py-2.5 text-xs text-red-800">
+                <ShieldAlert size={16} className="shrink-0" aria-hidden />
+                <span>Không tải được reCAPTCHA (mạng, tường lửa hoặc trình chặn quảng cáo).</span>
+              </div>
+            )}
+            {recaptchaStatus === 'nocfg' && (
+              <div className="mt-4 flex items-center justify-center gap-2 rounded-2xl border border-amber-100 bg-amber-50 px-3 py-2.5 text-xs text-amber-900">
+                <ShieldOff size={16} className="shrink-0 text-amber-700" aria-hidden />
+                <span>
+                  reCAPTCHA chưa bật trên bản build này — thiếu{' '}
+                  <code className="rounded bg-amber-100/80 px-1 text-[10px]">NEXT_PUBLIC_RECAPTCHA_SITE_KEY</code>{' '}
+                  lúc build; thêm khóa và build lại. Trong Google Admin hãy khai báo domain{' '}
+                  <code className="rounded bg-amber-100/80 px-1 text-[10px]">tongsport.com</code>.
+                </span>
+              </div>
+            )}
+
             {isRecaptchaConfigured() && (
               <p className="text-[11px] sm:text-xs text-gray-400 text-center mt-4 leading-relaxed px-1">
                 reCAPTCHA v3 xác minh <span className="font-medium text-gray-500">tự động</span> khi bạn đăng nhập
@@ -242,13 +292,6 @@ export default function AdminLoginPage() {
                   Điều khoản dịch vụ
                 </a>{' '}
                 của Google. Biểu tượng reCAPTCHA có thể hiển thị góc phải màn hình.
-              </p>
-            )}
-            {isPublicDebug() && !isRecaptchaConfigured() && (
-              <p className="text-[11px] text-amber-700 text-center mt-4 bg-amber-50 border border-amber-100 rounded-xl px-3 py-2">
-                reCAPTCHA chưa bật: thiếu <code className="text-[10px]">NEXT_PUBLIC_RECAPTCHA_SITE_KEY</code> lúc
-                build/deploy. Thêm biến này và build lại frontend; trong Google Admin thêm domain{' '}
-                <code className="text-[10px]">tongsport.com</code>.
               </p>
             )}
           </form>
