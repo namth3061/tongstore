@@ -1,6 +1,6 @@
 from datetime import datetime
 
-from pydantic import BaseModel, EmailStr, Field
+from pydantic import BaseModel, EmailStr, Field, field_validator
 
 from config.enum.enum_user import UserRole, UserStatus
 
@@ -73,6 +73,16 @@ class LoginRequest(BaseModel):
     phone: str = Field(..., min_length=9, max_length=20)
     password: str
     recaptcha_token: str | None = None
+
+    @field_validator("recaptcha_token", mode="before")
+    @classmethod
+    def strip_recaptcha_token(cls, v):
+        if v is None:
+            return None
+        if isinstance(v, str):
+            s = v.strip()
+            return s if s else None
+        return v
 
 
 class LoginResponse(BaseModel):

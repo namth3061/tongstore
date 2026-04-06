@@ -23,8 +23,9 @@ class Settings(BaseSettings):
     tax_percent: int
     low_stock_threshold: int
 
-    # reCAPTCHA
+    # reCAPTCHA v3 — siteverify; pairs with NEXT_PUBLIC_RECAPTCHA_SITE_KEY on the frontend
     recaptcha_secret_key: str
+    recaptcha_min_score: float | None = None
 
     # Google OAuth
     google_client_id: str
