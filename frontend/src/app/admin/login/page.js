@@ -220,7 +220,7 @@ export default function AdminLoginPage() {
               )}
             </button>
 
-            {isPublicDebug() && isRecaptchaConfigured() && (
+            {isRecaptchaConfigured() && (
               <p className="text-[11px] sm:text-xs text-gray-400 text-center mt-4 leading-relaxed px-1">
                 reCAPTCHA v3 xác minh <span className="font-medium text-gray-500">tự động</span> khi bạn đăng nhập
                 (không có ô tích). Trang này được bảo vệ bởi reCAPTCHA; áp dụng{' '}
@@ -249,27 +249,6 @@ export default function AdminLoginPage() {
                 reCAPTCHA chưa bật: thiếu <code className="text-[10px]">NEXT_PUBLIC_RECAPTCHA_SITE_KEY</code> lúc
                 build/deploy. Thêm biến này và build lại frontend; trong Google Admin thêm domain{' '}
                 <code className="text-[10px]">tongsport.com</code>.
-              </p>
-            )}
-            {!isPublicDebug() && isRecaptchaConfigured() && (
-              <p className="text-[10px] text-gray-400 text-center mt-4 leading-relaxed">
-                <a
-                  href="https://policies.google.com/privacy"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="text-gray-500 hover:text-[#00ab56] hover:underline"
-                >
-                  Privacy
-                </a>
-                {' · '}
-                <a
-                  href="https://policies.google.com/terms"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="text-gray-500 hover:text-[#00ab56] hover:underline"
-                >
-                  Terms
-                </a>
               </p>
             )}
           </form>
