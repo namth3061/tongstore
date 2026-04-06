@@ -1,6 +1,6 @@
 /**
- * Central API client — calls Next.js API routes (/api/*).
- * Next.js proxies these to FastAPI at http://localhost:8000.
+ * Central API client — calls same-origin Next.js routes (/api/*).
+ * Do not point the browser at FASTAPI_URL; proxies use it on the server only.
  */
 import axios from 'axios';
 

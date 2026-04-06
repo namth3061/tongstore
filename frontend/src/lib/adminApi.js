@@ -1,7 +1,7 @@
 /**
  * Admin API client — calls Next.js API proxy routes (/api/admin/*).
- * The proxy forwards to FastAPI at http://localhost:8000/api.
- * All requests carry the admin Bearer token via X-Admin-Token header.
+ * Server routes forward to FastAPI using FASTAPI_URL; the browser only hits same-origin /api.
+ * Authenticated requests use the admin Bearer token.
  */
 import axios from 'axios';
 
@@ -152,15 +152,23 @@ async function adminFetch(path, options = {}) {
 
 // ── Auth ───────────────────────────────────────────────────────────────────────
 
-/** Login admin user — public endpoint, never sends existing token */
+/** Login admin user — public proxy route; never sends existing token */
 export async function adminLogin(email, password, recaptchaToken = null) {
-  const FASTAPI = process.env.FASTAPI_URL || 'http://localhost:8000';
   try {
     const res = await axios.post(
-      `${FASTAPI}/api/v1/admin/auth/login`,
+      `${PROXY_BASE}/admin/login`,
       { email, password, recaptcha_token: recaptchaToken },
-      { headers: { 'Content-Type': 'application/json' } },
+      {
+        headers: { 'Content-Type': 'application/json' },
+        validateStatus: () => true,
+      },
     );
+    if (res.status >= 400) {
+      const e = new Error(formatApiErrorMessage(res.data, res.status));
+      e.status = res.status;
+      e.raw = res.data;
+      throw e;
+    }
     return res.data;
   } catch (err) {
     if (!axios.isAxiosError(err) || !err.response) throw err;
@@ -173,11 +181,10 @@ export async function adminLogin(email, password, recaptchaToken = null) {
 
 /** Logout — always clears auth even if token is invalid */
 export async function adminLogout() {
-  const FASTAPI = process.env.FASTAPI_URL || 'http://localhost:8000';
   const token = _getToken();
   try {
     await axios.post(
-      `${FASTAPI}/api/v1/admin/auth/logout`,
+      `${PROXY_BASE}/admin/logout`,
       {},
       {
         headers: {
