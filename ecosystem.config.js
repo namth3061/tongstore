@@ -33,6 +33,7 @@ module.exports = {
       max_restarts: 10,
       env: {
         PYTHONUNBUFFERED: '1',
+        C_FORCE_ROOT: 'true',
       },
     },
     {

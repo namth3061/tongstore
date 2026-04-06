@@ -35,9 +35,9 @@ celery_app = Celery(
 celery_app.conf.update(
     result_expires=180,
     task_ignore_result=True,
-    task_serializer="pickle",
-    result_serializer="pickle",
-    accept_content=["pickle", "json"],
+    task_serializer="json",
+    result_serializer="json",
+    accept_content=["json"],
     worker_prefetch_multiplier=1,
     worker_pool=WORKER_POOL,
     worker_concurrency=WORKER_CONCURRENCY,
