@@ -326,11 +326,11 @@ export async function getMe() {
   });
 }
 
-/** Get current customer (phone-based auth) — calls /api/customers/me */
+/** Get current customer (storefront auth) — BFF /api/me → FastAPI customers/me */
 export async function getCustomerMe() {
   const token = _getToken();
   if (!token) return null;
-  return apiFetch('/customers/me', {
+  return apiFetch('/me', {
     headers: { Authorization: `Bearer ${token}` },
   });
 }
@@ -354,6 +354,13 @@ export function getStoredUser()     { return _getUser();  }
 export function setAuth(token, user) { _setToken(token); _setUser(user); }
 export function clearAuth()        { _clearToken(); _clearUser(); }
 export function isAuthenticated()  { return !!_getToken(); }
+
+/** Admin/staff must not use storefront customer session (/khach-hang, Header, …). */
+export function isStorefrontCustomerUser(user) {
+  if (!user || typeof user !== 'object') return false;
+  const r = String(user.role ?? '').toLowerCase();
+  return r !== 'admin';
+}
 
 function _getToken() {
   if (typeof window === 'undefined') return null;
@@ -399,6 +406,7 @@ export const apiClient = {
   getMe,
   getCustomerMe,
   logoutUser,
+  getToken,
 };
 
 export { resolveProductId };

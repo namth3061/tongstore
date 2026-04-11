@@ -1,7 +1,7 @@
 'use client';
 
 import { createContext, useContext, useState, useEffect, useCallback, useRef } from 'react';
-import { getToken, getStoredUser, setAuth, clearAuth } from '@/lib/api';
+import { getToken, getStoredUser, setAuth, clearAuth, isStorefrontCustomerUser } from '@/lib/api';
 
 /** @type {import('react').Context<AuthContextValue>} */
 const AuthContext = createContext(null);
@@ -68,7 +68,8 @@ export function AuthProvider({ children }) {
   useEffect(() => {
     const stored = getStoredUser();
     const token  = getToken();
-    if (token && stored) setUser(stored);
+    // Ignore admin/staff objects in auth_user (legacy overlap with admin_auth_* migration).
+    if (token && stored && isStorefrontCustomerUser(stored)) setUser(stored);
     setLoading(false);
   }, []);
 
@@ -82,6 +83,9 @@ export function AuthProvider({ children }) {
   // ── Login (phone + password — customer feature) ──────────────────────────────
   const signIn = useCallback(async (phone, password) => {
     const data = await customerLogin(phone, password);
+    if (!isStorefrontCustomerUser(data.user)) {
+      throw new Error('Tài khoản này không dùng để đăng nhập cửa hàng.');
+    }
     setAuth(data.access_token, data.user);
     setUser(data.user);
     showToast('Đăng nhập thành công!', 'success');
@@ -97,6 +101,10 @@ export function AuthProvider({ children }) {
   // ── Google OAuth ──────────────────────────────────────────────────────────────
   const signInGoogle = useCallback((oauthData) => {
     // oauthData = { access_token, refresh_token, user, is_new_user }
+    if (!isStorefrontCustomerUser(oauthData.user)) {
+      showToast('Tài khoản quản trị không đăng nhập cửa hàng tại đây.', 'error');
+      return;
+    }
     setAuth(oauthData.access_token, oauthData.user);
     setUser(oauthData.user);
     if (oauthData.is_new_user) {

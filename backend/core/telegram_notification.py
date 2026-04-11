@@ -39,6 +39,17 @@ def _fmt_vnd(amount: int) -> str:
     return f"{amount:,} đ".replace(",", ".")
 
 
+def _item_product_label(item) -> str:
+    """Resolve display name for an order line (Pydantic response or ORM row)."""
+    name = getattr(item, "product_name", None)
+    if name:
+        return name
+    product = getattr(item, "product", None)
+    if product is not None:
+        return getattr(product, "name", None) or getattr(item, "product_id", "N/A")
+    return getattr(item, "product_id", "N/A")
+
+
 def _build_order_text(order: Order, *, created_by: str = "Khách hàng") -> str:
     """Build a nicely formatted Telegram message for a new order."""
     status_label = getattr(order.status, "value", order.status)
@@ -70,7 +81,7 @@ def _build_order_text(order: Order, *, created_by: str = "Khách hàng") -> str:
 
     if order.items:
         for i, item in enumerate(order.items, 1):
-            product_name = getattr(item.product, "name", None) or item.product_id
+            product_name = _item_product_label(item)
             size_label   = f" (Size: {item.size})" if item.size else ""
             lines.append(
                 f"  {i}. {product_name}{size_label}"

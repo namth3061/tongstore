@@ -1,11 +1,9 @@
 import './globals.css';
 import axios from 'axios';
 import { AuthProvider } from '@/presentation/contexts/AuthContext';
-import { AdminAuthProvider } from '@/presentation/contexts/AdminAuthContext';
 import { StoreShellProvider } from '@/presentation/contexts/StoreShellProvider';
 import { settingsPayloadToMap, buildInitialSiteSettings } from '@/lib/storeSettingsMap';
-
-const FASTAPI = process.env.FASTAPI_URL || 'http://localhost:8000';
+import { FASTAPI_BASE } from '@/lib/fastapiServer';
 
 const DEFAULT_SEO = {
   title: 'TongStore — Giày & Túi Xách Cao Cấp',
@@ -15,7 +13,7 @@ const DEFAULT_SEO = {
 
 async function getSettingsMapByGroup(group) {
   try {
-    const res = await axios.get(`${FASTAPI}/api/v1/settings/group/${group}`, {
+    const res = await axios.get(`${FASTAPI_BASE}/api/v1/settings/group/${group}`, {
       headers: { 'Content-Type': 'application/json' },
       validateStatus: (s) => s < 500,
     });
@@ -76,11 +74,9 @@ export default async function RootLayout({ children }) {
     <html lang="vi">
       <body className="font-sans text-zinc-900 bg-[#f5f5fa] min-h-screen">
         <AuthProvider>
-          <AdminAuthProvider>
-            <StoreShellProvider initialSiteSettings={initialSiteSettings}>
-              {children}
-            </StoreShellProvider>
-          </AdminAuthProvider>
+          <StoreShellProvider initialSiteSettings={initialSiteSettings}>
+            {children}
+          </StoreShellProvider>
         </AuthProvider>
       </body>
     </html>

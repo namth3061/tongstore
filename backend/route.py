@@ -2,7 +2,7 @@
 route.py — aggregates all feature routers under /api/v1 prefix.
 
 Public storefront: /api/v1/categories, /api/v1/slides, /api/v1/products,
-                   /api/v1/customers, /api/v1/orders
+                   /api/v1/customers, /api/v1/me, /api/v1/orders
 Admin panel:       /api/v1/admin/auth, /api/v1/admin/users,
                    /api/v1/admin/customers, /api/v1/admin/categories,
                    /api/v1/admin/units, /api/v1/admin/products,
@@ -37,6 +37,7 @@ from features.product.product_route import router as product_router
 from features.settings.settings_route import router as settings_router
 from features.customer.customer_route import router as customer_router
 from features.customer.customer_auth_route import router as customer_auth_router
+from features.customer.storefront_me_route import router as storefront_me_router
 from features.order.order_route import router as order_router
 from features.unit.unit_route import router as unit_router
 
@@ -68,6 +69,7 @@ api_v1.include_router(product_media_router)
 api_v1.include_router(settings_router)
 api_v1.include_router(customer_router)
 api_v1.include_router(customer_auth_router)
+api_v1.include_router(storefront_me_router)
 api_v1.include_router(order_router)
 api_v1.include_router(unit_router)
 

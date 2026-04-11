@@ -2,11 +2,11 @@
 
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { User, Package, Truck, ChevronRight, Loader2, PackageSearch, CheckCircle } from 'lucide-react';
-import StoreShell from '@/components/StoreShell';
+import { Loader2, PackageSearch } from 'lucide-react';
 import { apiClient } from '@/lib/api';
 import { useAuth } from '@/presentation/contexts/AuthContext';
 import { useStoreContext } from '@/presentation/contexts/StoreShellProvider';
+import KhachHangAccountShell from '@/app/khach-hang/KhachHangAccountShell';
 
 // ── Order helpers ──────────────────────────────────────────────────────────────
 const STATUS_LABELS = {
@@ -25,13 +25,6 @@ const STATUS_COLORS = {
   delivered:  'bg-green-50 text-green-700 border-green-200',
   cancelled:  'bg-red-50 text-red-600 border-red-200',
 };
-const TABS = [
-  { id: 'profile',   label: 'Thông tin cá nhân',  icon: User,       path: '/khach-hang' },
-  { id: 'pending',   label: 'Đơn hàng đã đặt',    icon: Package,    path: '/khach-hang/pending' },
-  { id: 'shipping',  label: 'Đơn hàng đang giao', icon: Truck,      path: '/khach-hang/shipping' },
-  { id: 'delivered', label: 'Đơn hàng đã mua',    icon: CheckCircle, path: '/khach-hang/delivered' },
-];
-
 // ── Orders tab (generic, filtered by statuses) ─────────────────────────────────
 function OrdersTab({ statuses, emptyText }) {
   const [orders,  setOrders]  = useState([]);
@@ -56,42 +49,46 @@ function OrdersTab({ statuses, emptyText }) {
 
   if (loading) {
     return (
-      <div className="p-14 flex flex-col items-center gap-3">
-        <Loader2 size={32} className="text-[#00ab56] animate-spin" />
-        <p className="text-sm text-gray-400">Đang tải đơn hàng…</p>
+      <div className="py-16 flex flex-col items-center gap-4">
+        <Loader2 size={36} className="text-[#00ab56] animate-spin" aria-hidden />
+        <p className="text-sm text-gray-500">Đang tải đơn hàng…</p>
       </div>
     );
   }
 
   if (error) {
-    return <div className="p-6 text-center text-sm text-red-500">{error}</div>;
+    return (
+      <div className="rounded-2xl border border-red-100 bg-red-50/50 px-4 py-4 text-center text-sm text-red-700">
+        {error}
+      </div>
+    );
   }
 
   if (visible.length === 0) {
     return (
-      <div className="p-14 flex flex-col items-center gap-3 text-center">
-        <div className="w-16 h-16 rounded-2xl bg-gray-50 flex items-center justify-center">
-          <PackageSearch size={28} className="text-gray-300" />
+      <div className="py-14 flex flex-col items-center gap-4 text-center px-4">
+        <div className="w-20 h-20 rounded-3xl bg-gradient-to-br from-gray-50 to-gray-100 flex items-center justify-center ring-1 ring-gray-100">
+          <PackageSearch size={32} className="text-gray-300" aria-hidden />
         </div>
-        <p className="text-gray-400 font-medium">{emptyText}</p>
+        <p className="text-gray-500 font-medium max-w-xs leading-relaxed">{emptyText}</p>
       </div>
     );
   }
 
   return (
-    <div className="overflow-x-auto">
-      <table className="w-full min-w-[640px]">
+    <div className="w-full overflow-x-auto rounded-2xl border border-gray-100 -mx-1 max-w-full">
+      <table className="w-full min-w-[640px] text-left">
         <thead>
-          <tr className="bg-gray-50/80">
-            <th className="px-4 py-3 text-left text-xs font-semibold text-gray-400 uppercase tracking-wider">Mã đơn</th>
-            <th className="px-4 py-3 text-left text-xs font-semibold text-gray-400 uppercase tracking-wider">Ngày tạo</th>
-            <th className="px-4 py-3 text-right text-xs font-semibold text-gray-400 uppercase tracking-wider">Tổng tiền</th>
-            <th className="px-4 py-3 text-center text-xs font-semibold text-gray-400 uppercase tracking-wider">Trạng thái</th>
+          <tr className="bg-gray-50/90 border-b border-gray-100">
+            <th className="px-4 py-3.5 text-xs font-bold text-gray-500 uppercase tracking-wider">Mã đơn</th>
+            <th className="px-4 py-3.5 text-xs font-bold text-gray-500 uppercase tracking-wider">Ngày tạo</th>
+            <th className="px-4 py-3.5 text-right text-xs font-bold text-gray-500 uppercase tracking-wider">Tổng tiền</th>
+            <th className="px-4 py-3.5 text-center text-xs font-bold text-gray-500 uppercase tracking-wider">Trạng thái</th>
           </tr>
         </thead>
-        <tbody className="divide-y divide-gray-50">
+        <tbody className="divide-y divide-gray-50 bg-white">
           {visible.map((order) => (
-            <tr key={order.id} className="hover:bg-gray-50/60 transition-colors">
+            <tr key={order.id} className="hover:bg-[#00ab56]/[0.03] transition-colors">
               <td className="px-4 py-4 text-sm font-bold text-[#00ab56]">
                 #{String(order.id ?? '').slice(0, 8).toUpperCase()}
               </td>
@@ -125,64 +122,16 @@ export default function DeliveredPage() {
   }, [authLoading, isAuthenticated, router]);
 
   return (
-    <StoreShell
-      wrapperClassName="min-h-screen bg-[#f5f5fa]"
-      headerProps={{ cartCount, wishlistCount, onCartClick: openCart, onWishlistClick: openWishlist }}
+    <KhachHangAccountShell
+      activeId="delivered"
+      title="Đơn hàng đã mua"
+      subtitle="Các đơn đã giao thành công — lịch sử mua hàng của bạn."
+      cartCount={cartCount}
+      wishlistCount={wishlistCount}
+      openCart={openCart}
+      openWishlist={openWishlist}
     >
-      <main className="pt-[120px] sm:pt-[140px] pb-14 max-w-5xl mx-auto px-4 sm:px-6">
-        <div className="mb-6">
-          <h1 className="text-2xl font-bold text-gray-900">Đơn hàng đã mua</h1>
-          <p className="text-sm text-gray-500 mt-1">Các đơn hàng đã giao thành công</p>
-        </div>
-
-        <div className="flex flex-col md:flex-row gap-5">
-          {/* Sidebar */}
-          <aside className="md:w-56 flex-shrink-0">
-            <div className="bg-white rounded-2xl border border-gray-100 shadow-sm overflow-hidden sticky top-[150px]">
-              {TABS.map((tab) => {
-                const Icon = tab.icon;
-                const isActive = tab.id === 'delivered';
-                return (
-                  <a
-                    key={tab.id}
-                    href={tab.path}
-                    className={`flex items-center gap-3 px-4 py-3.5 text-sm font-medium border-b border-gray-50 last:border-0 transition-colors hover:bg-gray-50/70 ${
-                      isActive ? 'text-[#00ab56] bg-[#00ab56]/5' : 'text-gray-600'
-                    }`}
-                  >
-                    <Icon size={16} className="flex-shrink-0" />
-                    <span className="flex-1">{tab.label}</span>
-                    <ChevronRight size={14} className="text-gray-300 flex-shrink-0" />
-                  </a>
-                );
-              })}
-            </div>
-          </aside>
-
-          {/* Content */}
-          <div className="flex-1 min-w-0">
-            <div className="bg-white rounded-2xl border border-gray-100 shadow-sm overflow-hidden">
-              <div className="flex border-b border-gray-100 overflow-x-auto">
-                <a href="/khach-hang" className="flex items-center gap-2 px-5 py-3.5 text-sm font-semibold border-b-2 border-transparent text-gray-400 hover:text-gray-600 whitespace-nowrap">
-                  <User size={14} /> Thông tin cá nhân
-                </a>
-                <a href="/khach-hang/pending" className="flex items-center gap-2 px-5 py-3.5 text-sm font-semibold border-b-2 border-transparent text-gray-400 hover:text-gray-600 whitespace-nowrap">
-                  <Package size={14} /> Đã đặt hàng
-                </a>
-                <a href="/khach-hang/shipping" className="flex items-center gap-2 px-5 py-3.5 text-sm font-semibold border-b-2 border-transparent text-gray-400 hover:text-gray-600 whitespace-nowrap">
-                  <Truck size={14} /> Đang giao
-                </a>
-                <a href="/khach-hang/delivered" className="flex items-center gap-2 px-5 py-3.5 text-sm font-semibold border-b-2 border-[#00ab56] text-[#00ab56] whitespace-nowrap">
-                  <CheckCircle size={14} /> Đã mua
-                </a>
-              </div>
-              <div className="p-5 sm:p-6">
-                <OrdersTab statuses={['delivered']} emptyText="Bạn chưa có đơn hàng nào đã giao." />
-              </div>
-            </div>
-          </div>
-        </div>
-      </main>
-    </StoreShell>
+      <OrdersTab statuses={['delivered']} emptyText="Bạn chưa có đơn hàng nào đã giao." />
+    </KhachHangAccountShell>
   );
 }
