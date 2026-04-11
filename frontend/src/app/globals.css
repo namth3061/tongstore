@@ -19,3 +19,77 @@
 .grecaptcha-badge {
   z-index: 99999;
 }
+
+/* Storefront: HTML mô tả từ CKEditor (dangerouslySetInnerHTML) */
+.product-description-html {
+  overflow-x: auto;
+}
+.product-description-html > *:first-child {
+  margin-top: 0;
+}
+.product-description-html > *:last-child {
+  margin-bottom: 0;
+}
+.product-description-html p {
+  margin: 0 0 0.75rem;
+}
+.product-description-html ul,
+.product-description-html ol {
+  margin: 0.5rem 0 0.75rem;
+  padding-left: 1.25rem;
+}
+.product-description-html ul {
+  list-style: disc;
+}
+.product-description-html ol {
+  list-style: decimal;
+}
+.product-description-html li {
+  margin: 0.25rem 0;
+}
+.product-description-html img {
+  max-width: 100%;
+  height: auto;
+  border-radius: 0.5rem;
+}
+.product-description-html table {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 0.75rem 0;
+  font-size: 0.95em;
+}
+.product-description-html th,
+.product-description-html td {
+  border: 1px solid #e5e7eb;
+  padding: 0.5rem 0.65rem;
+  text-align: left;
+}
+.product-description-html h2,
+.product-description-html h3,
+.product-description-html h4 {
+  font-weight: 700;
+  margin: 1rem 0 0.5rem;
+}
+.product-description-html a {
+  color: #00ab56;
+  text-decoration: underline;
+}
+.product-description-html blockquote {
+  margin: 0.75rem 0;
+  padding-left: 1rem;
+  border-left: 4px solid #e5e7eb;
+  color: #4b5563;
+}
+.product-description-html figure {
+  margin: 0.75rem 0;
+}
+.product-description-html figcaption {
+  font-size: 0.875rem;
+  color: #6b7280;
+  margin-top: 0.35rem;
+}
+
+/* Admin product form: CKEditor cần min-height; bỏ overflow-hidden để toolbar không bị cắt */
+.admin-ckeditor-wrap .ck-editor__editable:not(.ck-editor__nested-editable) {
+  min-height: 220px;
+}

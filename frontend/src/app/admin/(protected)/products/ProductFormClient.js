@@ -709,11 +709,15 @@ export default function ProductFormClient({ productId }) {
 
             <div className="col-span-2">
               <label className="block text-sm font-medium text-gray-700 mb-1">Mô tả</label>
-              <div className="rounded-xl border border-gray-300 overflow-hidden bg-white">
+              <div className="rounded-xl border border-gray-300 bg-white admin-ckeditor-wrap">
                 {ckeditorLib ? (
                   <ckeditorLib.CKEditor
                     editor={ckeditorLib.ClassicEditor}
                     data={form.description || ''}
+                    disableWatchdog
+                    onError={(err) => {
+                      console.error('[CKEditor]', err);
+                    }}
                     onChange={(_, editor) => {
                       const data = editor.getData();
                       setForm(prev => ({ ...prev, description: data }));

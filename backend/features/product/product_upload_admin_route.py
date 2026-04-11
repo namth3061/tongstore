@@ -21,8 +21,21 @@ UPLOAD_ROOT.mkdir(parents=True, exist_ok=True)
 ALLOWED_PREFIXES = ("image/", "video/")
 
 
+def _public_upload_base_url() -> str:
+    explicit = (settings.public_api_base_url or "").strip().rstrip("/")
+    if explicit:
+        return explicit
+    app = (settings.app_base_url or "").strip().rstrip("/")
+    if not app:
+        return ""
+    lower = app.lower()
+    if "localhost" in lower or "127.0.0.1" in lower:
+        return ""
+    return app
+
+
 def _public_upload_file_url(request: Request, file_name: str) -> str:
-    base = (settings.public_api_base_url or "").strip().rstrip("/")
+    base = _public_upload_base_url()
     if base:
         return f"{base}/uploads/media/{file_name}"
     return str(request.url_for("uploads", path=f"media/{file_name}"))

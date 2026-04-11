@@ -22,6 +22,20 @@ function normalizeRelatedList(payload) {
   return [];
 }
 
+/** CKEditor and other WYSIWYG fields store HTML; plain text uses line breaks only. */
+function descriptionLooksLikeHtml(raw) {
+  const s = String(raw ?? '').trim();
+  if (s.length < 2) return false;
+  return /<[a-z][\s\S]*>/i.test(s);
+}
+
+/** CKEditor and other WYSIWYG fields store HTML; plain text has no tags. */
+function looksLikeRichHtml(value) {
+  const s = String(value ?? '').trim();
+  if (!s) return false;
+  return /<[a-z][\s\S]*>/i.test(s);
+}
+
 export default function ProductDetailPage() {
   const router    = useRouter();
   const routeParams = useParams();
@@ -90,6 +104,7 @@ export default function ProductDetailPage() {
 
   const mainImageUrl     = activeMediaUrl || galleryUrls[0] || '';
   const descriptionText  = (product?.description || '').trim();
+  const descriptionIsHtml = descriptionLooksLikeHtml(descriptionText);
   const descriptionLines = descriptionText.split('\n').map((l) => l.trim()).filter(Boolean);
 
   const listPrice = product?.list_price ?? product?.price ?? 0;
@@ -479,10 +494,15 @@ export default function ProductDetailPage() {
               </div>
             </div>
 
-            {/* Description */}
+            {/* Description — HTML from CKEditor vs plain text */}
             <div className="bg-white rounded-xl shadow-sm border border-gray-100 p-6 md:p-8 mt-6">
               <h2 className="text-xl font-bold mb-4">Mô Tả Sản Phẩm</h2>
-              {descriptionLines.length > 0 ? (
+              {descriptionIsHtml ? (
+                <div
+                  className="product-description-html text-gray-700 leading-relaxed text-[15px]"
+                  dangerouslySetInnerHTML={{ __html: descriptionText }}
+                />
+              ) : descriptionLines.length > 0 ? (
                 <div className="text-gray-700 leading-relaxed space-y-3 text-[15px]">
                   {descriptionLines.map((line, idx) => (
                     <p key={`${line}-${idx}`}>{line}</p>

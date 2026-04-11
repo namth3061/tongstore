@@ -35,9 +35,9 @@ class Settings(BaseSettings):
     # App URLs
     app_base_url: str
 
-    # Public base URL of this API (scheme + host, no path). Used for upload URLs when
-    # requests reach FastAPI via localhost/internal proxy — browsers must not get localhost links.
-    # Example: https://api.example.com
+    # Optional override for absolute upload URLs (e.g. http://localhost:8000 in local .env).
+    # If empty, app_base_url is used when it is not localhost — production should set
+    # APP_BASE_URL=http://tongsport.com (nginx must serve /uploads from this API).
     public_api_base_url: str = ""
 
     # Telegram notifications
