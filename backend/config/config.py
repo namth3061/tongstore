@@ -35,10 +35,28 @@ class Settings(BaseSettings):
     # App URLs
     app_base_url: str
 
+    # Public base URL of this API (scheme + host, no path). Used for upload URLs when
+    # requests reach FastAPI via localhost/internal proxy — browsers must not get localhost links.
+    # Example: https://api.example.com
+    public_api_base_url: str = ""
+
     # Telegram notifications
     telegram_enabled: bool = False
     telegram_bot_token: str = ""
     telegram_chat_id: str = ""
+
+    # SuperAI shipping (https://docs.superai.vn/guide/)
+    superai_api_base: str = "https://api.superai.vn"
+    superai_token: str = ""
+    superai_key: str = ""
+    superai_pickup_code: str = ""
+    superai_pickup_phone: str = ""
+    superai_pickup_address: str = ""
+    superai_pickup_province: str = ""
+    superai_pickup_district: str = ""
+    superai_pickup_commune: str = ""
+    superai_pickup_name: str = ""
+    superai_default_weight_grams: int = 200
 
     model_config = SettingsConfigDict(
         env_file=".env",

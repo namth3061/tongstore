@@ -249,6 +249,49 @@ export default function OrderDetailPage() {
         </div>
       </div>
 
+      {(order.superai_superai_code || order.superai_shortcode || order.superai_carrier_tracking || order.superai_sync_error || order.superai_carrier_code) && (
+        <div className="bg-white rounded-2xl shadow-sm border border-orange-100 p-5">
+          <h2 className="font-semibold text-gray-900 mb-3">Vận đơn SuperAI</h2>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-sm">
+            {order.superai_carrier_name && (
+              <div className="flex justify-between gap-2">
+                <span className="text-gray-500">Nhà vận chuyển:</span>
+                <span className="font-medium text-right">{order.superai_carrier_name}</span>
+              </div>
+            )}
+            {order.superai_carrier_code && !order.superai_carrier_name && (
+              <div className="flex justify-between gap-2">
+                <span className="text-gray-500">Mã ĐVVC (code):</span>
+                <span className="font-mono text-right">{order.superai_carrier_code}</span>
+              </div>
+            )}
+            {order.superai_carrier_tracking && (
+              <div className="flex justify-between gap-2">
+                <span className="text-gray-500">Mã vận đơn ĐVVC:</span>
+                <span className="font-mono text-right">{order.superai_carrier_tracking}</span>
+              </div>
+            )}
+            {order.superai_shortcode && (
+              <div className="flex justify-between gap-2">
+                <span className="text-gray-500">Mã ngắn SuperAI:</span>
+                <span className="font-mono text-right">{order.superai_shortcode}</span>
+              </div>
+            )}
+            {order.superai_superai_code && (
+              <div className="flex justify-between gap-2 sm:col-span-2">
+                <span className="text-gray-500">Mã SuperAI:</span>
+                <span className="font-mono text-right break-all">{order.superai_superai_code}</span>
+              </div>
+            )}
+          </div>
+          {order.superai_sync_error && (
+            <p className="mt-3 text-sm text-amber-800 bg-amber-50 border border-amber-200 rounded-xl px-3 py-2">
+              SuperAI: {order.superai_sync_error}
+            </p>
+          )}
+        </div>
+      )}
+
       {/* Items */}
       <div className="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden">
         <div className="px-5 py-4 border-b border-gray-100">

@@ -12,7 +12,7 @@ from features.order.order_schema import (
     OrderStatusUpdate,
     OrderShippingUpdate,
     OrderEditUpdate,
-    OrderCreate,
+    AdminOrderCreate,
 )
 from features.order.order_controller import OrderController
 from features.order.order_service import OrderService
@@ -32,7 +32,7 @@ def make_ctrl(svc: OrderService, product_svc: ProductService | None = None) -> O
 
 @router.post("", response_model=OrderResponse, status_code=status.HTTP_201_CREATED)
 async def admin_create_order(
-    data: OrderCreate,
+    data: AdminOrderCreate,
     _: CurrentAdmin = Depends(admin_auth_required),
     svc: OrderService = Depends(order_service),
     product_svc: ProductService = Depends(product_service),

@@ -23,6 +23,13 @@ class Order(BaseModel):
     customer_phone: Mapped[str | None] = mapped_column(String(20), nullable=True)
     customer_address: Mapped[str | None] = mapped_column(String(500), nullable=True)
 
+    superai_carrier_code: Mapped[str | None] = mapped_column(String(20), nullable=True)
+    superai_carrier_name: Mapped[str | None] = mapped_column(String(80), nullable=True)
+    superai_superai_code: Mapped[str | None] = mapped_column(String(120), nullable=True)
+    superai_shortcode: Mapped[str | None] = mapped_column(String(40), nullable=True)
+    superai_carrier_tracking: Mapped[str | None] = mapped_column(String(80), nullable=True)
+    superai_sync_error: Mapped[str | None] = mapped_column(String(500), nullable=True)
+
     customer: Mapped["Customer"] = relationship("Customer", back_populates="orders")
     items: Mapped[list["OrderItem"]] = relationship(
         "OrderItem", back_populates="order", cascade="all, delete-orphan"

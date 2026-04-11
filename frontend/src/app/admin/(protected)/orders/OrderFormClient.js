@@ -1,7 +1,7 @@
 'use client';
 import { useState, useEffect, useCallback } from 'react';
 import { useRouter } from 'next/navigation';
-import { ArrowLeft, Loader2, Plus, Trash2, Package, Search } from 'lucide-react';
+import { ArrowLeft, Loader2, Plus, Trash2, Package, Search, Truck } from 'lucide-react';
 import { adminApi } from '@/lib/adminApi';
 
 const TAX_RATE = 0.1;
@@ -33,6 +33,18 @@ export default function OrderFormClient({ order: existingOrder, mode = 'create' 
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState('');
 
+  // SuperAI (tạo mới + sửa đơn chưa có mã SuperAI)
+  const [superaiEnabled, setSuperaiEnabled] = useState(false);
+  const [carriers, setCarriers] = useState([]);
+  const [carriersLoading, setCarriersLoading] = useState(false);
+  const [superaiCarrierCode, setSuperaiCarrierCode] = useState('');
+  const [shippingProvince, setShippingProvince] = useState('');
+  const [shippingDistrict, setShippingDistrict] = useState('');
+  const [shippingCommune, setShippingCommune] = useState('');
+  /** Đơn đã có vận đơn SuperAI → chỉ hiển thị, không tạo lại */
+  const [superaiLocked, setSuperaiLocked] = useState(false);
+  const [superaiInfo, setSuperaiInfo] = useState(null);
+
   // Load existing order for edit mode
   useEffect(() => {
     if (!isEdit || !existingOrder?.id) return;
@@ -50,6 +62,22 @@ export default function OrderFormClient({ order: existingOrder, mode = 'create' 
           size: i.size,
           price_at_purchase: i.price_at_purchase,
         })));
+        const hasSuperaiCode = !!(data.superai_superai_code && String(data.superai_superai_code).trim());
+        setSuperaiLocked(hasSuperaiCode);
+        if (hasSuperaiCode) {
+          setSuperaiInfo({
+            carrier_name: data.superai_carrier_name,
+            carrier_tracking: data.superai_carrier_tracking,
+            shortcode: data.superai_shortcode,
+            superai_code: data.superai_superai_code,
+          });
+        } else {
+          setSuperaiInfo(null);
+          if (data.superai_sync_error) {
+            setSuperaiEnabled(true);
+            setSuperaiCarrierCode(data.superai_carrier_code || '');
+          }
+        }
       })
       .catch(() => setSubmitError('Không tải được đơn hàng.'))
       .finally(() => setLoading(false));
@@ -70,6 +98,33 @@ export default function OrderFormClient({ order: existingOrder, mode = 'create' 
     const t = setTimeout(() => searchProducts(productSearch), 300);
     return () => clearTimeout(t);
   }, [productSearch, searchProducts]);
+
+  // Không đưa carriersLoading / carriers.length vào deps: mỗi lần setCarriersLoading(true)
+  // effect chạy lại → cleanup huỷ request trước → cancelled=true → không bao giờ set state.
+  useEffect(() => {
+    if (!superaiEnabled) {
+      setCarriers([]);
+      if (!isEdit) setSuperaiCarrierCode('');
+      return;
+    }
+
+    let cancelled = false;
+    (async () => {
+      setCarriersLoading(true);
+      try {
+        const res = await adminApi.getSuperAiCarriers();
+        const list = res?.carriers ?? res?.data ?? [];
+        if (!cancelled) setCarriers(Array.isArray(list) ? list : []);
+      } catch {
+        if (!cancelled) setCarriers([]);
+      } finally {
+        if (!cancelled) setCarriersLoading(false);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [superaiEnabled, isEdit]);
 
   function addItem(product, unitOverride) {
     setAddError('');
@@ -123,13 +178,24 @@ export default function OrderFormClient({ order: existingOrder, mode = 'create' 
         unit_id,
       })),
     };
+    const canSendSuperai =
+      superaiEnabled &&
+      superaiCarrierCode &&
+      !superaiLocked;
+    if (canSendSuperai) {
+      payload.superai_carrier_code = superaiCarrierCode;
+      payload.shipping_province = shippingProvince.trim() || null;
+      payload.shipping_district = shippingDistrict.trim() || null;
+      payload.shipping_commune = shippingCommune.trim() || null;
+    }
     try {
       if (isEdit) {
         await adminApi.editOrder(existingOrder.id, payload);
         router.push(`/admin/orders/${existingOrder.id}`);
       } else {
-        await adminApi.createOrder(payload);
-        router.push('/admin/orders');
+        const created = await adminApi.createOrder(payload);
+        const oid = created?.id;
+        router.push(oid ? `/admin/orders/${oid}` : '/admin/orders');
       }
     } catch (err) {
       setSubmitError(err.message || 'Lưu thất bại.');
@@ -191,6 +257,117 @@ export default function OrderFormClient({ order: existingOrder, mode = 'create' 
           </div>
         </div>
       </div>
+
+      {/* SuperAI: tạo mới hoặc sửa đơn khách (chưa có mã vận đơn) */}
+      {superaiLocked && superaiInfo && (
+        <div className="bg-white rounded-2xl shadow-sm border border-orange-100 p-5">
+          <div className="flex items-start gap-3">
+            <div className="w-10 h-10 bg-orange-50 rounded-xl flex items-center justify-center flex-shrink-0">
+              <Truck size={20} className="text-orange-600" />
+            </div>
+            <div className="flex-1 min-w-0 text-sm">
+              <p className="font-semibold text-gray-900">Đã có vận đơn SuperAI</p>
+              <p className="text-gray-500 text-xs mt-1">Không tạo lại từ màn sửa đơn. Xem chi tiết trên trang đơn hàng.</p>
+              <dl className="mt-3 space-y-1 text-xs">
+                {superaiInfo.carrier_name && (
+                  <div className="flex justify-between gap-2"><dt className="text-gray-500">ĐVVC</dt><dd className="font-medium">{superaiInfo.carrier_name}</dd></div>
+                )}
+                {superaiInfo.carrier_tracking && (
+                  <div className="flex justify-between gap-2"><dt className="text-gray-500">Mã vận đơn</dt><dd className="font-mono">{superaiInfo.carrier_tracking}</dd></div>
+                )}
+                {superaiInfo.shortcode && (
+                  <div className="flex justify-between gap-2"><dt className="text-gray-500">Mã ngắn</dt><dd className="font-mono">{superaiInfo.shortcode}</dd></div>
+                )}
+              </dl>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {!superaiLocked && (
+        <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-5">
+          <div className="flex items-start gap-3">
+            <div className="w-10 h-10 bg-orange-50 rounded-xl flex items-center justify-center flex-shrink-0">
+              <Truck size={20} className="text-orange-600" />
+            </div>
+            <div className="flex-1 min-w-0">
+              <label className="flex items-center gap-2 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={superaiEnabled}
+                  onChange={e => setSuperaiEnabled(e.target.checked)}
+                  className="rounded border-gray-300 text-[#00ab56] focus:ring-[#00ab56]"
+                />
+                <span className="font-semibold text-gray-900">
+                  {isEdit ? 'Tạo vận đơn SuperAI cho đơn này' : 'Tạo vận đơn SuperAI'}
+                </span>
+              </label>
+              <p className="text-xs text-gray-500 mt-1 ml-6">
+                Chọn nhà vận chuyển và điền tỉnh / huyện / xã đúng tên trong hệ thống SuperAI (xem tài liệu khu vực).
+                {isEdit && ' Lưu đơn sẽ gọi API SuperAI sau khi cập nhật thông tin.'}
+              </p>
+            </div>
+          </div>
+
+          {superaiEnabled && (
+            <div className="mt-4 pt-4 border-t border-gray-100 space-y-4">
+              <div>
+                <label className="block text-xs font-semibold text-gray-500 mb-1">Đơn vị vận chuyển</label>
+                {carriersLoading ? (
+                  <div className="flex items-center gap-2 text-sm text-gray-500 py-2">
+                    <Loader2 size={14} className="animate-spin" /> Đang tải danh sách…
+                  </div>
+                ) : (
+                  <select
+                    value={superaiCarrierCode}
+                    onChange={e => setSuperaiCarrierCode(e.target.value)}
+                    className="w-full px-4 py-2.5 rounded-xl border border-gray-200 text-sm bg-gray-50 focus:outline-none focus:ring-2 focus:ring-[#00ab56]/20 focus:border-[#00ab56]"
+                  >
+                    <option value="">— Chọn nhà vận chuyển —</option>
+                    {carriers.map((c) => (
+                      <option key={String(c.id)} value={String(c.code)}>
+                        {c.name} ({c.code})
+                      </option>
+                    ))}
+                  </select>
+                )}
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div>
+                  <label className="block text-xs font-semibold text-gray-500 mb-1">Tỉnh / Thành (người nhận)</label>
+                  <input
+                    type="text"
+                    value={shippingProvince}
+                    onChange={e => setShippingProvince(e.target.value)}
+                    placeholder="VD: Thành phố Hồ Chí Minh"
+                    className="w-full px-4 py-2.5 rounded-xl border border-gray-200 text-sm bg-gray-50 focus:outline-none focus:ring-2 focus:ring-[#00ab56]/20 focus:border-[#00ab56]"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-gray-500 mb-1">Quận / Huyện</label>
+                  <input
+                    type="text"
+                    value={shippingDistrict}
+                    onChange={e => setShippingDistrict(e.target.value)}
+                    placeholder="VD: Quận Tân Bình"
+                    className="w-full px-4 py-2.5 rounded-xl border border-gray-200 text-sm bg-gray-50 focus:outline-none focus:ring-2 focus:ring-[#00ab56]/20 focus:border-[#00ab56]"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-gray-500 mb-1">Phường / Xã</label>
+                  <input
+                    type="text"
+                    value={shippingCommune}
+                    onChange={e => setShippingCommune(e.target.value)}
+                    placeholder="VD: Phường 14"
+                    className="w-full px-4 py-2.5 rounded-xl border border-gray-200 text-sm bg-gray-50 focus:outline-none focus:ring-2 focus:ring-[#00ab56]/20 focus:border-[#00ab56]"
+                  />
+                </div>
+              </div>
+            </div>
+          )}
+        </div>
+      )}
 
       {/* Product search + items */}
       <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-5">

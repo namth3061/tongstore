@@ -1,6 +1,6 @@
 from datetime import datetime
 
-from pydantic import BaseModel, Field, model_validator
+from pydantic import BaseModel, Field, model_validator, field_validator
 from typing import Optional
 
 from config.enum.enum_product import OrderStatus
@@ -67,6 +67,44 @@ class OrderCreate(BaseModel):
     customer_address: str | None = None
 
 
+class AdminOrderCreate(OrderCreate):
+    """Admin-only: optional SuperAI shipment on the same request."""
+    superai_carrier_code: str | None = None
+    shipping_province: str | None = None
+    shipping_district: str | None = None
+    shipping_commune: str | None = None
+
+    @field_validator("superai_carrier_code", mode="before")
+    @classmethod
+    def _strip_carrier(cls, v):
+        if v is None:
+            return None
+        s = str(v).strip()
+        return s or None
+
+    @model_validator(mode="after")
+    def _superai_requires_hierarchy(self):
+        if not self.superai_carrier_code:
+            return self
+        missing = []
+        if not (self.shipping_province or "").strip():
+            missing.append("shipping_province")
+        if not (self.shipping_district or "").strip():
+            missing.append("shipping_district")
+        if not (self.shipping_commune or "").strip():
+            missing.append("shipping_commune")
+        if missing:
+            raise ValueError(
+                "Khi tạo vận đơn SuperAI, cần điền Tỉnh/Thành, Quận/Huyện, Phường/Xã "
+                "(tên khớp danh mục khu vực SuperAI)."
+            )
+        if not (self.customer_name or "").strip() or not (self.customer_phone or "").strip():
+            raise ValueError("Khi tạo vận đơn SuperAI, cần họ tên và SĐT người nhận.")
+        if not (self.customer_address or "").strip():
+            raise ValueError("Khi tạo vận đơn SuperAI, cần địa chỉ giao hàng (đường/số nhà).")
+        return self
+
+
 # ── Read ───────────────────────────────────────────────────────────────────────
 
 class OrderResponse(BaseModel):
@@ -79,6 +117,12 @@ class OrderResponse(BaseModel):
     customer_name: str | None = None
     customer_phone: str | None = None
     customer_address: str | None = None
+    superai_carrier_code: str | None = None
+    superai_carrier_name: str | None = None
+    superai_superai_code: str | None = None
+    superai_shortcode: str | None = None
+    superai_carrier_tracking: str | None = None
+    superai_sync_error: str | None = None
     created_at: datetime
     updated_at: datetime
     items: list[OrderItemResponse] = []
@@ -120,3 +164,37 @@ class OrderEditUpdate(BaseModel):
     customer_phone: str | None = Field(None, max_length=20)
     customer_address: str | None = Field(None, max_length=500)
     items: list[OrderItemCreate] | None = None   # replace all items if provided
+    superai_carrier_code: str | None = None
+    shipping_province: str | None = None
+    shipping_district: str | None = None
+    shipping_commune: str | None = None
+
+    @field_validator("superai_carrier_code", mode="before")
+    @classmethod
+    def _strip_carrier_edit(cls, v):
+        if v is None:
+            return None
+        s = str(v).strip()
+        return s or None
+
+    @model_validator(mode="after")
+    def _superai_edit_requires_hierarchy(self):
+        if not self.superai_carrier_code:
+            return self
+        missing = []
+        if not (self.shipping_province or "").strip():
+            missing.append("shipping_province")
+        if not (self.shipping_district or "").strip():
+            missing.append("shipping_district")
+        if not (self.shipping_commune or "").strip():
+            missing.append("shipping_commune")
+        if missing:
+            raise ValueError(
+                "Khi tạo vận đơn SuperAI, cần điền Tỉnh/Thành, Quận/Huyện, Phường/Xã "
+                "(tên khớp danh mục khu vực SuperAI)."
+            )
+        if not (self.customer_name or "").strip() or not (self.customer_phone or "").strip():
+            raise ValueError("Khi tạo vận đơn SuperAI, cần họ tên và SĐT người nhận.")
+        if not (self.customer_address or "").strip():
+            raise ValueError("Khi tạo vận đơn SuperAI, cần địa chỉ giao hàng (đường/số nhà).")
+        return self

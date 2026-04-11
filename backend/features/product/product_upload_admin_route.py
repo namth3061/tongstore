@@ -9,6 +9,7 @@ from uuid import uuid4
 from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
 from starlette.requests import Request
 
+from config.config import settings
 from core.auth_admin import admin_auth_required, CurrentAdmin
 
 router = APIRouter(prefix="/admin/uploads", tags=["Admin Uploads"])
@@ -18,6 +19,13 @@ UPLOAD_ROOT = Path(__file__).resolve().parents[2] / "uploads" / "media"
 UPLOAD_ROOT.mkdir(parents=True, exist_ok=True)
 
 ALLOWED_PREFIXES = ("image/", "video/")
+
+
+def _public_upload_file_url(request: Request, file_name: str) -> str:
+    base = (settings.public_api_base_url or "").strip().rstrip("/")
+    if base:
+        return f"{base}/uploads/media/{file_name}"
+    return str(request.url_for("uploads", path=f"media/{file_name}"))
 
 
 @router.post("/media")
@@ -50,7 +58,7 @@ async def admin_upload_product_media(
 
         target.write_bytes(file_bytes)
 
-        public_url = str(request.url_for("uploads", path=f"media/{file_name}"))
+        public_url = _public_upload_file_url(request, file_name)
         media_type = "video" if content_type.startswith("video/") else "image"
 
         saved.append(

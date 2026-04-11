@@ -73,6 +73,10 @@ class OrderService(BaseService[Order]):
     async def get_order(self, id: str) -> Order | None:
         return await self._repo.get_with_items(id)
 
+    async def patch_order_fields(self, id: str, **kwargs) -> Order | None:
+        """Partial update on Order (e.g. SuperAI sync columns)."""
+        return await self._repo.update(id, **kwargs)
+
     async def list_orders(self, skip: int = 0, limit: int = 100) -> list[Order]:
         return await self._repo.get_all_with_items(skip, limit)
 

@@ -346,6 +346,10 @@ export async function adminCreateOrder(data) {
   });
 }
 
+export async function adminGetSuperAiCarriers() {
+  return adminFetch('/admin/shipping/superai/carriers');
+}
+
 export async function adminEditOrder(id, data) {
   return adminFetch(`/admin/orders/${id}`, {
     method: 'PUT',
@@ -616,6 +620,7 @@ export const adminApi = {
   getOrders: adminGetOrders,
   getOrder: adminGetOrder,
   createOrder: adminCreateOrder,
+  getSuperAiCarriers: adminGetSuperAiCarriers,
   editOrder: adminEditOrder,
   updateOrderStatus: adminUpdateOrderStatus,
   deleteOrder: adminDeleteOrder,

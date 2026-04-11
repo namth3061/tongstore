@@ -40,10 +40,10 @@ export default function KhachHangAccountShell({
         </nav>
 
         <header className="mb-3 sm:mb-4 lg:mb-6">
-          <h1 className="text-2xl sm:text-3xl lg:text-4xl font-bold text-gray-900 tracking-tight">{title}</h1>
+          {/* <h1 className="text-2xl sm:text-3xl lg:text-4xl font-bold text-gray-900 tracking-tight">{title}</h1>
           {subtitle ? (
             <p className="text-sm sm:text-base text-gray-500 mt-2 max-w-3xl leading-relaxed">{subtitle}</p>
-          ) : null}
+          ) : null} */}
         </header>
 
         <KhachHangTabBar activeId={activeId} />

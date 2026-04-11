@@ -7,6 +7,7 @@ from config.enum.enum_product import OrderStatus
 from core.basecontroller import BaseController
 from features.order.order_schema import (
     OrderCreate,
+    AdminOrderCreate,
     OrderEditUpdate,
     OrderResponse,
     OrderListResponse,
@@ -35,6 +36,80 @@ class OrderController(BaseController[OrderService]):
     def _map_order_simple(self, order) -> OrderResponse:
         """Alias for _map_order for consistency."""
         return self._map_order(order)
+
+    async def _sync_superai_shipment_for_order(
+        self,
+        order_id: str,
+        *,
+        carrier_code: str,
+        shipping_province: str,
+        shipping_district: str,
+        shipping_commune: str,
+        skip_if_existing_superai_code: bool,
+    ) -> None:
+        """Call SuperAI create; persist tracking fields or superai_sync_error on the order."""
+        from config.config import settings as app_settings
+        from features.superai.superai_client import (
+            SuperAIError,
+            build_create_order_payload,
+            create_shipment,
+        )
+
+        order_full = await self._svc.get_order(order_id)
+        if not order_full or not order_full.items:
+            return
+        if skip_if_existing_superai_code and (getattr(order_full, "superai_superai_code", None) or "").strip():
+            return
+
+        cn = (order_full.customer_name or "").strip()
+        cp = (order_full.customer_phone or "").strip()
+        ca = (order_full.customer_address or "").strip()
+        if not cn or not cp or not ca:
+            return
+
+        wunit = max(1, int(app_settings.superai_default_weight_grams or 200))
+        total_w = sum(wunit * it.quantity for it in order_full.items)
+        lines = []
+        for it in order_full.items:
+            pname = getattr(getattr(it, "product", None), "name", None) or "Sản phẩm"
+            lines.append({
+                "sku": (it.product_id or "")[:40],
+                "name": str(pname)[:200],
+                "price": it.price_at_purchase,
+                "weight": wunit * it.quantity,
+                "quantity": it.quantity,
+            })
+        body = build_create_order_payload(
+            order_id=order_full.id,
+            customer_name=cn,
+            customer_phone=cp,
+            customer_address=ca,
+            receiver_province=shipping_province.strip(),
+            receiver_district=shipping_district.strip(),
+            receiver_commune=shipping_commune.strip(),
+            amount=order_full.total,
+            value=order_full.subtotal,
+            weight_grams=max(total_w, wunit),
+            carrier_code=carrier_code,
+            product_lines=lines,
+        )
+        try:
+            sa = await create_shipment(body)
+            await self._svc.patch_order_fields(
+                order_id,
+                superai_carrier_code=carrier_code,
+                superai_carrier_name=(sa.get("carrier_name") or None),
+                superai_superai_code=(sa.get("superai_code") or None),
+                superai_shortcode=(sa.get("superai_shortcode") or None),
+                superai_carrier_tracking=(sa.get("carrier_code") or None),
+                superai_sync_error=None,
+            )
+        except SuperAIError as exc:
+            await self._svc.patch_order_fields(
+                order_id,
+                superai_carrier_code=carrier_code,
+                superai_sync_error=str(exc)[:500],
+            )
 
     # ── Customer ───────────────────────────────────────────────────────────────
 
@@ -257,13 +332,23 @@ class OrderController(BaseController[OrderService]):
 
     # ── Admin create / edit ────────────────────────────────────────────────────
 
-    async def admin_create_order(self, data: OrderCreate) -> OrderResponse:
+    async def admin_create_order(self, data: AdminOrderCreate) -> OrderResponse:
         """Admin creates a new order (manual entry). Validates unit stock before saving."""
         if not self._product_svc:
             raise HTTPException(
                 status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
                 detail="Dịch vụ sản phẩm hiện không khả dụng.",
             )
+        base = OrderCreate.model_validate(
+            data.model_dump(
+                exclude={
+                    "superai_carrier_code",
+                    "shipping_province",
+                    "shipping_district",
+                    "shipping_commune",
+                }
+            )
+        )
         items_payload = []
         for item in data.items:
             product = await self._product_svc.get_by_id(item.product_id)
@@ -291,7 +376,7 @@ class OrderController(BaseController[OrderService]):
                 "price_at_purchase": product.sell_price,
             })
 
-        order = await self._svc.create_order(data, items_payload)
+        order = await self._svc.create_order(base, items_payload)
         # Enqueue stock decrement for each product/unit
         for item in items_payload:
             self._product_svc.enqueue_stock_adjust(
@@ -299,6 +384,17 @@ class OrderController(BaseController[OrderService]):
                 action="order_create",
                 units=[{"unit_id": item["unit_id"], "quantity": -item["quantity"]}],
             )
+
+        if data.superai_carrier_code:
+            await self._sync_superai_shipment_for_order(
+                order.id,
+                carrier_code=data.superai_carrier_code,
+                shipping_province=data.shipping_province or "",
+                shipping_district=data.shipping_district or "",
+                shipping_commune=data.shipping_commune or "",
+                skip_if_existing_superai_code=False,
+            )
+
         # Reload to ensure relationships (items, customer) are eagerly loaded
         order = await self._svc.get_order(order.id)
         return self._map_order(order)
@@ -383,4 +479,15 @@ class OrderController(BaseController[OrderService]):
                     units=[{"unit_id": u["unit_id"], "quantity": -u["quantity"]} for u in units],
                 )
 
+        if data.superai_carrier_code:
+            await self._sync_superai_shipment_for_order(
+                id,
+                carrier_code=data.superai_carrier_code,
+                shipping_province=data.shipping_province or "",
+                shipping_district=data.shipping_district or "",
+                shipping_commune=data.shipping_commune or "",
+                skip_if_existing_superai_code=True,
+            )
+
+        order = await self._svc.get_order(id)
         return self._map_order(order)

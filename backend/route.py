@@ -29,6 +29,7 @@ from features.dashboard.dashboard_route import router as dashboard_router
 from features.inventory.inventory_admin_route import router as admin_inventory_router
 from features.slide.slide_admin_route import router as admin_slide_router
 from features.settings.settings_admin_route import router as admin_settings_router
+from features.superai.superai_admin_route import router as admin_superai_router
 
 # ── Public storefront routes ─────────────────────────────────────────────────
 from features.category.category_route import router as category_router
@@ -61,6 +62,7 @@ api_v1.include_router(dashboard_router)
 api_v1.include_router(admin_inventory_router)
 api_v1.include_router(admin_slide_router)
 api_v1.include_router(admin_settings_router)
+api_v1.include_router(admin_superai_router)
 
 api_v1.include_router(category_router)
 api_v1.include_router(slide_router)
