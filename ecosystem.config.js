@@ -49,6 +49,8 @@ module.exports = {
       max_restarts: 10,
       env: {
         NODE_ENV: 'production',
+        // Next.js API routes proxy to FastAPI; must be reachable from this Node process (not the browser).
+        FASTAPI_URL: process.env.FASTAPI_URL || `http://127.0.0.1:${backendPort}`,
       },
     },
   ],

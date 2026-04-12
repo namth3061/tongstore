@@ -29,7 +29,7 @@ function CustomerModal({ open, onClose, onSaved, customer }) {
         if (!form.password) { setError('Mật khẩu là bắt buộc.'); setLoading(false); return; }
         const digits = String(form.phone || '').replace(/\D/g, '');
         if (digits.length < 9) { setError('Số điện thoại không hợp lệ.'); setLoading(false); return; }
-        await adminApi.adminCreateCustomer({
+        await adminApi.createCustomer({
           full_name: form.full_name,
           phone: form.phone.trim(),
           password: form.password,
@@ -42,7 +42,7 @@ function CustomerModal({ open, onClose, onSaved, customer }) {
           setLoading(false);
           return;
         }
-        await adminApi.adminUpdateCustomer(customerId, {
+        await adminApi.updateCustomer(customerId, {
           full_name: form.full_name,
           phone: form.phone.trim() || null,
           email: form.email.trim() || null,

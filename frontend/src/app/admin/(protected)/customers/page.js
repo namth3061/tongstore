@@ -10,21 +10,33 @@ import DeleteModal from '@/presentation/components/admin/DeleteModal';
 export default function AdminCustomersPage() {
   const [customers, setCustomers] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
   const [search, setSearch] = useState('');
   const [editModal, setEditModal] = useState({ open: false, customer: null });
   const [deleteModal, setDeleteModal] = useState({ open: false, customer: null });
 
   const fetchCustomers = useCallback(async () => {
+    setLoading(true);
+    setError('');
     try {
-      const data = await adminApi.adminGetCustomers();
-      const raw = data.data ?? data.customers ?? (Array.isArray(data) ? data : []);
+      const data = await adminApi.getCustomers();
+      const raw =
+        data.customers ??
+        data.items ??
+        data.data ??
+        (Array.isArray(data) ? data : []);
       const normalized = (Array.isArray(raw) ? raw : []).map((c) => ({
         ...c,
         id: c?.id ?? c?.customer_id ?? null,
       }));
       setCustomers(normalized.filter((c) => c.id));
-    } catch { /* silent */ }
-    finally { setLoading(false); }
+    } catch (err) {
+      console.error('[AdminCustomersPage] getCustomers failed:', err);
+      setCustomers([]);
+      setError(err?.message || 'Không thể tải danh sách khách hàng. Vui lòng thử lại.');
+    } finally {
+      setLoading(false);
+    }
   }, []);
 
   useEffect(() => { fetchCustomers(); }, [fetchCustomers]);
@@ -51,6 +63,12 @@ export default function AdminCustomersPage() {
           <Plus size={18} /> Thêm khách hàng
         </button>
       </div>
+
+      {error && (
+        <div className="mb-4 px-4 py-3 rounded-xl bg-red-50 border border-red-200 text-red-600 text-sm">
+          {error}
+        </div>
+      )}
 
       {/* Search */}
       <div className="mb-4 relative">

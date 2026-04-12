@@ -12,7 +12,7 @@ function DeleteModal({ open, onClose, onDeleted, customer }) {
     setLoading(true);
     setError('');
     try {
-      await adminApi.adminDeleteCustomer(customer.id);
+      await adminApi.deleteCustomer(customer.id);
       onDeleted();
       onClose();
     } catch (err) {

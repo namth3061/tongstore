@@ -26,7 +26,7 @@ export default function CustomerDetailPage() {
 
   useEffect(() => {
     Promise.all([
-      adminApi.adminGetCustomer(id),
+      adminApi.getCustomer(id),
     ]).then(([cust]) => {
       const normalizedCustomer = normalizeCustomer(cust);
       setCustomer(normalizedCustomer);
@@ -43,7 +43,7 @@ export default function CustomerDetailPage() {
     setEditLoading(true);
     setEditError('');
     try {
-      const updated = await adminApi.adminUpdateCustomer(id, {
+      const updated = await adminApi.updateCustomer(id, {
         full_name: editForm.full_name,
         phone: editForm.phone || null,
         address: editForm.address || null,
@@ -64,7 +64,7 @@ export default function CustomerDetailPage() {
     setDeleting(true);
     setDeleteError('');
     try {
-      await adminApi.adminDeleteCustomer(id);
+      await adminApi.deleteCustomer(id);
       router.push('/admin/customers');
     } catch (err) {
       setDeleteError(err.message);

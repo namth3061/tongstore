@@ -129,6 +129,22 @@ async function adminFetch(path, options = {}) {
     });
 
     if (res.status === 204) return null;
+
+    if (res.status >= 400) {
+      const errPayload = res.data;
+      if (res.status === 401) {
+        _clearToken();
+        _clearUser();
+        if (typeof window !== 'undefined' && !window.location.pathname.startsWith('/admin/login')) {
+          window.location.replace('/admin/login');
+        }
+      }
+      const e = new Error(formatApiErrorMessage(errPayload, res.status));
+      e.status = res.status;
+      e.raw = errPayload;
+      throw e;
+    }
+
     return res.data;
   } catch (err) {
     if (!axios.isAxiosError(err) || !err.response) throw err;
