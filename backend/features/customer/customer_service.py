@@ -2,6 +2,7 @@
 CustomerService — business logic layer.
 Mirrors UserService but scoped to the customer feature.
 """
+from config.config import settings
 from config.helper import normalize_vn_phone
 from core.baseservice import BaseService
 from core.password import hash_password, verify_password
@@ -104,9 +105,15 @@ class CustomerService(BaseService[Customer]):
         if customer is None:
             return None
         access_token = create_access_token(customer.id)
-        refresh_token = create_refresh_token(customer.id)
+        refresh_token = create_refresh_token(
+            customer.id, expires_days=settings.JWT_CUSTOMER_REFRESH_TOKEN_EXPIRE_DAYS
+        )
         await cache_token(customer.id, access_token)
-        await cache_refresh_token(customer.id, refresh_token)
+        await cache_refresh_token(
+            customer.id,
+            refresh_token,
+            ttl_seconds=settings.JWT_CUSTOMER_REFRESH_TOKEN_EXPIRE_DAYS * 86400,
+        )
         return customer, access_token, refresh_token
 
     async def refresh(self, customer_id: str, refresh_token: str) -> tuple[str, str] | None:
@@ -117,9 +124,15 @@ class CustomerService(BaseService[Customer]):
         if not await is_refresh_token_valid(customer_id, refresh_token):
             return None
         new_access = create_access_token(customer_id)
-        new_refresh = create_refresh_token(customer_id)
+        new_refresh = create_refresh_token(
+            customer_id, expires_days=settings.JWT_CUSTOMER_REFRESH_TOKEN_EXPIRE_DAYS
+        )
         await cache_token(customer_id, new_access)
-        await cache_refresh_token(customer_id, new_refresh)
+        await cache_refresh_token(
+            customer_id,
+            new_refresh,
+            ttl_seconds=settings.JWT_CUSTOMER_REFRESH_TOKEN_EXPIRE_DAYS * 86400,
+        )
         return new_access, new_refresh
 
     async def logout(self, customer_id: str) -> None:

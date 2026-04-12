@@ -1,7 +1,14 @@
 'use client';
 
 import { createContext, useContext, useState, useEffect, useCallback, useRef } from 'react';
-import { getToken, getStoredUser, setAuth, clearAuth, isStorefrontCustomerUser } from '@/lib/api';
+import {
+  getToken,
+  getStoredUser,
+  setAuth,
+  clearAuth,
+  isStorefrontCustomerUser,
+  STOREFRONT_SESSION_EXPIRED_EVENT,
+} from '@/lib/api';
 
 /** @type {import('react').Context<AuthContextValue>} */
 const AuthContext = createContext(null);
@@ -71,6 +78,13 @@ export function AuthProvider({ children }) {
     // Ignore admin/staff objects in auth_user (legacy overlap with admin_auth_* migration).
     if (token && stored && isStorefrontCustomerUser(stored)) setUser(stored);
     setLoading(false);
+  }, []);
+
+  // ── Đồng bộ UI khi api.js xoá localStorage (401 Bearer trên cửa hàng) ─────────
+  useEffect(() => {
+    const onExpired = () => setUser(null);
+    window.addEventListener(STOREFRONT_SESSION_EXPIRED_EVENT, onExpired);
+    return () => window.removeEventListener(STOREFRONT_SESSION_EXPIRED_EVENT, onExpired);
   }, []);
 
   // ── Toast helper ─────────────────────────────────────────────────────────────

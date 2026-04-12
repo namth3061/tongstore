@@ -27,21 +27,33 @@ const STATUS_COLORS = {
 };
 // ── Orders tab ─────────────────────────────────────────────────────────────────
 function OrdersTab({ statuses, emptyText }) {
+  const { isAuthenticated, loading: authLoading } = useAuth();
   const [orders,  setOrders]  = useState([]);
   const [loading, setLoading] = useState(true);
   const [error,   setError]   = useState('');
 
   useEffect(() => {
+    if (authLoading || !isAuthenticated) return;
+    let cancelled = false;
     setLoading(true);
     setError('');
-    apiClient.getMyOrders({ page: 1, limit: 50 })
+    apiClient
+      .getMyOrders({ page: 1, limit: 50 })
       .then((data) => {
+        if (cancelled) return;
         const all = data.data ?? data.orders ?? (Array.isArray(data) ? data : []);
         setOrders(all);
       })
-      .catch((e) => setError(e.message || 'Không tải được đơn hàng.'))
-      .finally(() => setLoading(false));
-  }, []);
+      .catch((e) => {
+        if (!cancelled) setError(e.message || 'Không tải được đơn hàng.');
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [authLoading, isAuthenticated]);
 
   const visible = statuses.length
     ? orders.filter((o) => statuses.includes(o.status))

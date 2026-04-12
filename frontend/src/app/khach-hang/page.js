@@ -26,6 +26,7 @@ function initialsFromName(name) {
 
 // ── Profile ────────────────────────────────────────────────────────────────────
 function ProfileTab({ user }) {
+  const { isAuthenticated, loading: authLoading } = useAuth();
   const [form, setForm] = useState({
     full_name: '',
     phone: '',
@@ -41,6 +42,7 @@ function ProfileTab({ user }) {
   const [msg, setMsg] = useState('');
 
   useEffect(() => {
+    if (authLoading || !isAuthenticated) return;
     let alive = true;
     setProfileLoading(true);
     apiClient
@@ -64,7 +66,7 @@ function ProfileTab({ user }) {
     return () => {
       alive = false;
     };
-  }, []);
+  }, [authLoading, isAuthenticated]);
 
   const set = (k, v) => setForm((p) => ({ ...p, [k]: v }));
 

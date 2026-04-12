@@ -8,7 +8,7 @@
 
 import { createContext, useContext, useState, useCallback, useRef, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
-import { apiClient } from '@/lib/api';
+import { apiClient, STOREFRONT_SESSION_EXPIRED_EVENT } from '@/lib/api';
 import { settingsPayloadToMap, buildInitialSiteSettings } from '@/lib/storeSettingsMap';
 import { needsVariantPick } from '@/lib/constants';
 import { getProductPath } from '@/lib/productPath';
@@ -94,6 +94,7 @@ export function StoreShellProvider({ children, initialSiteSettings = null }) {
     if (!wishlistReady) return;
     try { localStorage.setItem('tongstore_wishlist', JSON.stringify(wishlist)); } catch {}
   }, [wishlist, wishlistReady]);
+
   const [isWishOpen,  setIsWishOpen]  = useState(false);
 
   const toggleWishlist = useCallback((product) => {
@@ -128,6 +129,16 @@ export function StoreShellProvider({ children, initialSiteSettings = null }) {
     if (!cartReady) return;
     try { localStorage.setItem('tongstore_cart', JSON.stringify(cart)); } catch {}
   }, [cart, cartReady]);
+
+  useEffect(() => {
+    const onExpired = () => {
+      setWishlist([]);
+      setCart([]);
+    };
+    window.addEventListener(STOREFRONT_SESSION_EXPIRED_EVENT, onExpired);
+    return () => window.removeEventListener(STOREFRONT_SESSION_EXPIRED_EVENT, onExpired);
+  }, []);
+
   const [isCartOpen,    setIsCartOpen]    = useState(false);
   const [isSubmitting,  setIsSubmitting]  = useState(false);
 
@@ -196,6 +207,18 @@ export function StoreShellProvider({ children, initialSiteSettings = null }) {
     setCart((prev) => prev.filter((i) => !cartLineMatch(i, id, unitId)));
   }, []);
 
+  const clearCart = useCallback(() => {
+    if (typeof window !== 'undefined') {
+      try {
+        localStorage.setItem('tongstore_cart', '[]');
+      } catch {
+        /* ignore */
+      }
+    }
+    setCart([]);
+    setIsCartOpen(false);
+  }, []);
+
   const handleCheckout = useCallback(async () => {
     if (!cart.length) return;
     const missingUnit = cart.some((i) => !i.unitId);
@@ -216,7 +239,7 @@ export function StoreShellProvider({ children, initialSiteSettings = null }) {
       siteSettings,
       // Cart
       cart, cartTotal, cartCount, isCartOpen, isSubmitting,
-      addToCart, updateQuantity, removeFromCart, handleCheckout,
+      addToCart, updateQuantity, removeFromCart, clearCart, handleCheckout,
       openCart, closeCart,
       onCartClick: openCart,
       // Wishlist

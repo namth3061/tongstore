@@ -2,8 +2,11 @@
 
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
+import Swal from 'sweetalert2';
+import 'sweetalert2/dist/sweetalert2.min.css';
 import { Loader2, PackageSearch, X } from 'lucide-react';
 import { apiClient } from '@/lib/api';
+import { ORDER_PLACED_SESSION_KEY } from '@/lib/orderPlacedFlag';
 import { useAuth } from '@/presentation/contexts/AuthContext';
 import { useStoreContext } from '@/presentation/contexts/StoreShellProvider';
 import KhachHangAccountShell from '@/app/khach-hang/KhachHangAccountShell';
@@ -17,6 +20,8 @@ const STATUS_LABELS = {
   delivered:  'Đã giao',
   cancelled:  'Đã hủy',
 };
+const ORDER_PLACED_FLAG = 'tongstore_order_placed';
+
 const STATUS_COLORS = {
   pending:    'bg-yellow-50 text-yellow-700 border-yellow-200',
   ordering:   'bg-amber-50 text-amber-700 border-amber-200',
@@ -27,22 +32,34 @@ const STATUS_COLORS = {
 };
 // ── Orders tab ─────────────────────────────────────────────────────────────────
 function OrdersTab({ statuses, emptyText }) {
+  const { isAuthenticated, loading: authLoading } = useAuth();
   const [orders,  setOrders]  = useState([]);
   const [loading, setLoading] = useState(true);
   const [error,   setError]   = useState('');
   const [updatingId, setUpdatingId] = useState(null);
 
   useEffect(() => {
+    if (authLoading || !isAuthenticated) return;
+    let cancelled = false;
     setLoading(true);
     setError('');
-    apiClient.getMyOrders({ page: 1, limit: 50 })
+    apiClient
+      .getMyOrders({ page: 1, limit: 50 })
       .then((data) => {
+        if (cancelled) return;
         const all = data.data ?? data.orders ?? (Array.isArray(data) ? data : []);
         setOrders(all);
       })
-      .catch((e) => setError(e.message || 'Không tải được đơn hàng.'))
-      .finally(() => setLoading(false));
-  }, []);
+      .catch((e) => {
+        if (!cancelled) setError(e.message || 'Không tải được đơn hàng.');
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [authLoading, isAuthenticated]);
 
   const visible = statuses.length
     ? orders.filter((o) => statuses.includes(o.status))
@@ -151,6 +168,19 @@ export default function PendingPage() {
   useEffect(() => {
     if (!authLoading && !isAuthenticated) router.push('/login');
   }, [authLoading, isAuthenticated, router]);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    if (sessionStorage.getItem(ORDER_PLACED_SESSION_KEY) !== '1') return;
+    sessionStorage.removeItem(ORDER_PLACED_SESSION_KEY);
+    Swal.fire({
+      icon: 'success',
+      title: 'Đặt hàng thành công!',
+      text: 'Đơn của bạn đã được ghi nhận. Cảm ơn bạn đã mua sắm tại TongStore.',
+      confirmButtonText: 'Đóng',
+      confirmButtonColor: '#00ab56',
+    });
+  }, []);
 
   return (
     <KhachHangAccountShell

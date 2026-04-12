@@ -13,6 +13,8 @@ class Settings(BaseSettings):
     JWT_SECRET_KEY: str = "changeme-very-secret-key-min-32-chars!!"
     JWT_ALGORITHM: str = "HS256"
     JWT_ACCESS_TOKEN_EXPIRE_MINUTES: int = 1440  # 24 hours
+    JWT_REFRESH_TOKEN_EXPIRE_DAYS: int = 7  # admin/staff refresh session
+    JWT_CUSTOMER_REFRESH_TOKEN_EXPIRE_DAYS: int = 30  # storefront customer refresh session
 
     # Redis
     REDIS_URL: str = "redis://localhost:6379/0"

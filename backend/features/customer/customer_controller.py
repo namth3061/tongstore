@@ -99,12 +99,19 @@ class CustomerController(BaseController[CustomerService]):
             email=google_user["email"],
             full_name=google_user.get("name", "Người dùng Google"),
         )
+        from config.config import settings
         from core.jwt import create_access_token, create_refresh_token
         from core.auth_cache import cache_token, cache_refresh_token
         access_token = create_access_token(customer.id)
-        refresh_token = create_refresh_token(customer.id)
+        refresh_token = create_refresh_token(
+            customer.id, expires_days=settings.JWT_CUSTOMER_REFRESH_TOKEN_EXPIRE_DAYS
+        )
         await cache_token(customer.id, access_token)
-        await cache_refresh_token(customer.id, refresh_token)
+        await cache_refresh_token(
+            customer.id,
+            refresh_token,
+            ttl_seconds=settings.JWT_CUSTOMER_REFRESH_TOKEN_EXPIRE_DAYS * 86400,
+        )
         return GoogleOAuthResponse(
             access_token=access_token,
             refresh_token=refresh_token,

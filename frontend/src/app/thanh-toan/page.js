@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import { useRouter } from 'next/navigation';
 import {
   MapPin, Navigation, ChevronRight, Loader2, ArrowLeft,
@@ -9,6 +9,7 @@ import {
 import { useStoreContext } from '@/presentation/contexts/StoreShellProvider';
 import { useAuth } from '@/presentation/contexts/AuthContext';
 import { apiClient } from '@/lib/api';
+import { ORDER_PLACED_SESSION_KEY } from '@/lib/orderPlacedFlag';
 import { formatVND } from '@/shared/utils/formatters';
 
 const VAT_RATE = 0.10; // 10% VAT
@@ -77,16 +78,16 @@ const PROVINCES = [
   'Yên Bái',
 ];
 
-const STEP = { ADDRESS: 0, CONFIRM: 1, DONE: 2 };
+const STEP = { ADDRESS: 0, CONFIRM: 1 };
 
 export default function CheckoutPage() {
   const router = useRouter();
-  const { cart, cartTotal, cartCount } = useStoreContext();
+  const { cart, cartTotal, cartCount, clearCart } = useStoreContext();
   const { user, isAuthenticated, loading: authLoading } = useAuth();
+  const skipEmptyCartRedirectRef = useRef(false);
 
   const [step, setStep] = useState(STEP.ADDRESS);
   const [submitting, setSubmitting] = useState(false);
-  const [orderResult, setOrderResult] = useState(null);
   const [submitError, setSubmitError] = useState('');
 
   // ── Auth guard: redirect to login if not authenticated ─────────────────────
@@ -116,6 +117,7 @@ export default function CheckoutPage() {
 
   // ── Pre-fill from logged-in customer session ──────────────────────────────
   useEffect(() => {
+    if (authLoading || !isAuthenticated) return;
     // Ưu tiên lấy từ useAuth (user đã có sau khi login)
     if (user?.full_name || user?.phone || user?.address) {
       setAddressForm((prev) => ({
@@ -145,7 +147,7 @@ export default function CheckoutPage() {
         }
       })
       .catch(() => { /* not logged in or token expired — ignore */ });
-  }, [user]);
+  }, [authLoading, isAuthenticated, user]);
 
   // ── Auto-detect location on mount ─────────────────────────────────────────
   useEffect(() => {
@@ -184,12 +186,12 @@ export default function CheckoutPage() {
     );
   }, []);
 
-  // ── Redirect if cart empty ────────────────────────────────────────────────
+  // ── Redirect if cart empty (bỏ qua sau khi đặt hàng xong — đang chuyển sang /khach-hang/pending)
   useEffect(() => {
-    if (cartCount === 0 && step !== STEP.DONE) {
+    if (cartCount === 0 && !skipEmptyCartRedirectRef.current) {
       router.replace('/san-pham');
     }
-  }, [cartCount, step, router]);
+  }, [cartCount, router]);
 
   // ── Auto-detect location (manual button) ─────────────────────────────────
   const handleAutoDetect = useCallback(() => {
@@ -269,7 +271,7 @@ export default function CheckoutPage() {
     setSubmitting(true);
     setSubmitError('');
     try {
-      const result = await apiClient.createOrder({
+      await apiClient.createOrder({
         items: cart.map((i) => ({
           product_id: i.product.id,
           quantity:   i.quantity,
@@ -284,8 +286,12 @@ export default function CheckoutPage() {
         subtotal:         cartTotal,
         vat_amount:       vatAmount,
       });
-      setOrderResult(result);
-      setStep(STEP.DONE);
+      skipEmptyCartRedirectRef.current = true;
+      clearCart();
+      if (typeof window !== 'undefined') {
+        sessionStorage.setItem(ORDER_PLACED_SESSION_KEY, '1');
+      }
+      router.replace('/khach-hang/pending');
     } catch (e) {
       const errorMessage = e.message || 'Đặt hàng thất bại. Vui lòng thử lại.';
       if (errorMessage.includes('401') || errorMessage.toLowerCase().includes('unauthorized') || errorMessage.toLowerCase().includes('missing authorization')) {
@@ -298,51 +304,6 @@ export default function CheckoutPage() {
       setSubmitting(false);
     }
   };
-
-  // ─────────────────────────────────────────────────────────────────────────
-  // Step: DONE
-  // ─────────────────────────────────────────────────────────────────────────
-  if (step === STEP.DONE) {
-    return (
-      <div className="min-h-screen bg-[#f5f5fa]">
-          <div className="max-w-lg mx-auto px-4 text-center">
-            <div className="bg-white rounded-3xl shadow-sm p-10">
-              <div className="flex justify-center mb-5">
-                <div className="w-20 h-20 bg-green-100 rounded-full flex items-center justify-center text-green-600">
-                  <CheckCircle2 size={44} />
-                </div>
-              </div>
-              <h1 className="text-2xl font-black text-gray-900 mb-3">Đặt hàng thành công!</h1>
-              <p className="text-gray-500 mb-2">
-                Cảm ơn bạn đã đặt hàng tại <strong>TongStore</strong>.
-              </p>
-              {orderResult?.order_id && (
-                <p className="text-sm text-gray-400 mb-6">
-                  Mã đơn hàng: <span className="font-bold text-[#00ab56]">#{String(orderResult.order_id).slice(0, 8).toUpperCase()}</span>
-                </p>
-              )}
-              <p className="text-sm text-gray-500 mb-8">
-                Chúng tôi sẽ liên hệ xác nhận đơn qua điện thoại trong thời gian sớm nhất.
-              </p>
-              <div className="flex flex-col sm:flex-row gap-3">
-                <button
-                  onClick={() => router.push('/orders')}
-                  className="flex-1 py-3 px-6 bg-[#00ab56] text-white font-bold rounded-xl hover:bg-[#008a45] transition-colors"
-                >
-                  Xem đơn hàng
-                </button>
-                <button
-                  onClick={() => router.push('/san-pham')}
-                  className="flex-1 py-3 px-6 bg-gray-100 text-gray-700 font-bold rounded-xl hover:bg-gray-200 transition-colors"
-                >
-                  Tiếp tục mua sắm
-                </button>
-              </div>
-            </div>
-          </div>
-        </div>
-    );
-  }
 
   // ─────────────────────────────────────────────────────────────────────────
   // Step: ADDRESS / CONFIRM

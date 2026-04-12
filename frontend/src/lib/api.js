@@ -6,6 +6,19 @@ import axios from 'axios';
 
 const BASE = '/api';
 
+/** Fired before `localStorage.clear()` when a storefront request with Bearer gets 401 (hết hạn / thu hồi). */
+export const STOREFRONT_SESSION_EXPIRED_EVENT = 'storefront-session-expired';
+
+function clearStorefrontLocalStorageOnSessionExpired() {
+  if (typeof window === 'undefined') return;
+  window.dispatchEvent(new CustomEvent(STOREFRONT_SESSION_EXPIRED_EVENT));
+  try {
+    localStorage.clear();
+  } catch {
+    /* ignore quota / private mode */
+  }
+}
+
 function query(params = {}) {
   const qs = new URLSearchParams();
   Object.entries(params).forEach(([k, v]) => {
@@ -46,6 +59,9 @@ async function apiFetch(path, options = {}) {
   const url = `${BASE}${path}`;
   const method = (options.method || 'GET').toLowerCase();
   const headers = { 'Content-Type': 'application/json', ...options.headers };
+  const authHeader = headers.Authorization || headers.authorization;
+  const hadBearer =
+    typeof authHeader === 'string' && /^Bearer\s+\S/i.test(authHeader.trim());
 
   let data = options.body;
   if (typeof data === 'string') {
@@ -65,6 +81,9 @@ async function apiFetch(path, options = {}) {
     });
     return res.data;
   } catch (err) {
+    if (axios.isAxiosError(err) && err.response?.status === 401 && hadBearer) {
+      clearStorefrontLocalStorageOnSessionExpired();
+    }
     throw new Error(formatAxiosError(err));
   }
 }
