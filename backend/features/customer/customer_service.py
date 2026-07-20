@@ -52,7 +52,7 @@ class CustomerService(BaseService[Customer]):
             raise ValueError(f"Email '{data.email}' đã được đăng ký.")
         hashed = hash_password(raw_password)
         return await self._repo.create(
-            email=str(data.email) if data.email else None,
+            email=str(data.email).strip().lower() if data.email else None,
             full_name=data.full_name,
             phone=phone,
             address=data.address,
@@ -189,7 +189,7 @@ class CustomerService(BaseService[Customer]):
         Delegates to core.google_oauth.
         """
         from core.google_oauth import exchange_google_code as _exchange
-        return _exchange(code, redirect_uri)
+        return await _exchange(code, redirect_uri)
 
     async def authenticate_google(self, google_id: str, email: str, full_name: str) -> tuple[Customer, bool]:
         """
@@ -217,7 +217,7 @@ class CustomerService(BaseService[Customer]):
 
         # Step 3: create brand-new OAuth account
         customer = await self._repo.create(
-            email=email,
+            email=email.strip().lower() if email else None,
             full_name=full_name,
             phone=None,            # optional — user fills later if needed
             address=None,

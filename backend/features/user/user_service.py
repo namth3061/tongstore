@@ -31,7 +31,7 @@ class UserService(BaseService[User]):
             raise ValueError(f'Email "{data.email}" đã được đăng ký.')
         hashed = hash_password(raw_password)
         return await self._repo.create(
-            email=data.email,
+            email=str(data.email).strip().lower() if data.email else data.email,
             full_name=data.full_name,
             role=data.role,
             status=UserStatus.ACTIVE,

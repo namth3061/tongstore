@@ -98,4 +98,14 @@ async def auth_required(
             headers={"WWW-Authenticate": "Bearer"},
         )
 
+    # Banning a customer must invalidate live tokens too, not just block new logins.
+    _status = getattr(customer, "status", None)
+    _status_val = _status.value if hasattr(_status, "value") else str(_status or "")
+    if _status_val.lower() == "banned":
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Tài khoản đã bị khóa.",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+
     return CurrentCustomer(customer)

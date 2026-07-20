@@ -10,6 +10,7 @@ from features.order.order_schema import (
     OrderResponse,
     OrderListResponse,
     OrderStatusUpdate,
+    OrderStageUpdate,
     OrderShippingUpdate,
     OrderEditUpdate,
     AdminOrderCreate,
@@ -107,14 +108,26 @@ async def admin_update_order_status(
     data: OrderStatusUpdate,
     _: CurrentAdmin = Depends(admin_auth_required),
     svc: OrderService = Depends(order_service),
+    product_svc: ProductService = Depends(product_service),
 ):
     """
     Update order status with transition validation.
     Validates: PENDING→CONFIRMED/CANCELLED, CONFIRMED→SHIPPING/CANCELLED,
     SHIPPING→DELIVERED/CANCELLED.
-    Cancelling restores stock.
+    Cancelling restores stock (requires product_svc, else the restore is skipped).
     """
-    return await make_ctrl(svc).admin_update_status(order_id, data.status)
+    return await make_ctrl(svc, product_svc).admin_update_status(order_id, data.status)
+
+
+@router.patch("/{order_id}/stage", response_model=OrderResponse)
+async def admin_update_order_stage(
+    order_id: str,
+    data: OrderStageUpdate,
+    _: CurrentAdmin = Depends(admin_auth_required),
+    svc: OrderService = Depends(order_service),
+):
+    """Set the phần-1 international-journey stage (Đang về VN / Đã về VN / Đã ký kho VN …) + note."""
+    return await make_ctrl(svc).admin_update_stage(order_id, data)
 
 
 @router.patch("/{order_id}/shipping", response_model=OrderResponse)
@@ -138,13 +151,15 @@ async def admin_delete_order(
     order_id: str,
     _: CurrentAdmin = Depends(admin_auth_required),
     svc: OrderService = Depends(order_service),
+    product_svc: ProductService = Depends(product_service),
 ):
     """
     Soft-delete an order.
     Blocked for SHIPPING and DELIVERED orders.
+    Restores stock for the order's units (requires product_svc).
     """
     try:
-        await make_ctrl(svc).admin_delete_order(order_id)
+        await make_ctrl(svc, product_svc).admin_delete_order(order_id)
     except ValueError as exc:
         from fastapi import HTTPException
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc))

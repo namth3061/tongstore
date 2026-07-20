@@ -24,10 +24,10 @@ class SettingsRepo(BaseRepo[Settings]):
             # Create
             instance = await self.create(key=key, **kwargs)
         else:
-            # Update — skip None values so partial updates work
-            update_payload = {k: v for k, v in kwargs.items() if v is not None}
-            if update_payload:
-                instance = await self.update(instance.id, **update_payload)
+            # Callers pass only the fields they set (service uses exclude_unset), so
+            # apply them verbatim — including an explicit None to clear a value.
+            if kwargs:
+                instance = await self.update(instance.id, **kwargs)
         return instance
 
     async def get_by_key(self, key: str) -> Settings | None:

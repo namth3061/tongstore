@@ -180,7 +180,14 @@ def sync_stock(
         if action == "product":
             product.stock_quantity = max(0, sum(item.get("quantity", 0) for item in units))
         else:
-            product.stock_quantity = sum(u["quantity"] for u in updated_units)
+            # Order tasks (create/edit/delete) only carry the affected units, so
+            # summing `updated_units` alone would drop every untouched unit and
+            # corrupt the total for multi-unit products. Recompute from ALL of the
+            # product's units in the DB — the same source of truth IMPORT/EXPORT use.
+            all_units = session.execute(
+                select(ProductUnit).where(ProductUnit.product_id == product_id)
+            ).scalars().all()
+            product.stock_quantity = sum(int(u.quantity_per_unit or 0) for u in all_units)
 
         session.commit()
         return {

@@ -15,6 +15,17 @@ const STATUS_STEPS = [
 
 const STATUS_ORDER = ['pending', 'ordering', 'confirmed', 'shipping', 'delivered'];
 
+// Phần 1: trạng thái hành trình quốc tế → VN (khớp OrderStage backend). Admin đặt thủ công.
+const STAGE_OPTIONS = [
+  { value: 'ordered',        label: 'Đã đặt hàng' },
+  { value: 'purchasing',     label: 'Đang mua hàng' },
+  { value: 'shipping_to_vn', label: 'Đang về VN' },
+  { value: 'arrived_vn',     label: 'Đã về VN' },
+  { value: 'signed_vn',      label: 'Đã ký kho VN' },
+  { value: 'domestic',       label: 'Đang giao nội địa' },
+  { value: 'done',           label: 'Hoàn tất' },
+];
+
 function getNextStatuses(current) {
   if (current === 'pending')   return ['ordering', 'confirmed', 'cancelled'];
   if (current === 'ordering')  return ['confirmed', 'cancelled'];
@@ -109,6 +120,9 @@ export default function OrderDetailPage() {
   const [shippingForm, setShippingForm] = useState({ customer_name: '', customer_phone: '', customer_address: '' });
   const [shippingSaving, setShippingSaving] = useState(false);
 
+  const [stageForm, setStageForm] = useState({ order_stage: 'ordered', order_stage_note: '' });
+  const [stageSaving, setStageSaving] = useState(false);
+
   useEffect(() => {
     adminApi.getOrder(id)
       .then(data => {
@@ -118,10 +132,34 @@ export default function OrderDetailPage() {
           customer_phone: data.customer_phone ?? '',
           customer_address: data.customer_address ?? '',
         });
+        setStageForm({
+          order_stage: data.order_stage ?? 'ordered',
+          order_stage_note: data.order_stage_note ?? '',
+        });
       })
       .catch(err => setError(err.message))
       .finally(() => setLoading(false));
   }, [id]);
+
+  const handleStageSave = async () => {
+    setStageSaving(true);
+    setError('');
+    try {
+      const updated = await adminApi.updateOrderStage(id, {
+        order_stage: stageForm.order_stage,
+        order_stage_note: stageForm.order_stage_note || null,
+      });
+      setOrder(updated);
+      setStageForm({
+        order_stage: updated.order_stage ?? 'ordered',
+        order_stage_note: updated.order_stage_note ?? '',
+      });
+    } catch (err) {
+      setError(err.message || 'Lưu thất bại.');
+    } finally {
+      setStageSaving(false);
+    }
+  };
 
   const handleStatusChange = async (newStatus) => {
     if (!confirm(`Cập nhật trạng thái đơn hàng sang "${TYPE_META[newStatus]?.label ?? newStatus}"?`)) return;
@@ -344,6 +382,47 @@ export default function OrderDetailPage() {
           </div>
         </div>
       )}
+
+      {/* Order stage — phần 1: hành trình quốc tế → VN (khách xem khi tra cứu SĐT) */}
+      <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-5">
+        <h2 className="font-semibold text-gray-900 mb-1">Trạng thái đơn (hành trình về VN)</h2>
+        <p className="text-xs text-gray-400 mb-4">
+          Phần 1 — admin đặt thủ công, khách xem khi tra cứu bằng SĐT. Phần 2 (vận chuyển nội địa)
+          lấy tự động realtime từ SuperAI.
+        </p>
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label className="block text-xs font-semibold text-gray-500 mb-1">Trạng thái</label>
+            <select
+              value={stageForm.order_stage}
+              onChange={e => setStageForm(p => ({ ...p, order_stage: e.target.value }))}
+              className="w-full px-4 py-2.5 rounded-xl border border-gray-200 text-sm bg-gray-50 focus:outline-none focus:ring-2 focus:ring-[#00ab56]/20 focus:border-[#00ab56]"
+            >
+              {STAGE_OPTIONS.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
+            </select>
+          </div>
+          <div>
+            <label className="block text-xs font-semibold text-gray-500 mb-1">Ghi chú (tuỳ chọn)</label>
+            <input
+              type="text"
+              value={stageForm.order_stage_note}
+              onChange={e => setStageForm(p => ({ ...p, order_stage_note: e.target.value }))}
+              placeholder="VD: đã ký kho VN ngày 20/07"
+              className="w-full px-4 py-2.5 rounded-xl border border-gray-200 text-sm bg-gray-50 focus:outline-none focus:ring-2 focus:ring-[#00ab56]/20 focus:border-[#00ab56]"
+            />
+          </div>
+        </div>
+        <div className="mt-3">
+          <button
+            onClick={handleStageSave}
+            disabled={stageSaving}
+            className="px-5 py-2 bg-[#00ab56] text-white rounded-xl text-sm font-bold hover:bg-[#009046] disabled:opacity-60 flex items-center gap-2"
+          >
+            {stageSaving && <Loader2 size={14} className="animate-spin" />}
+            Lưu trạng thái
+          </button>
+        </div>
+      </div>
 
       {/* Shipping info edit */}
       {!isDelivered && (

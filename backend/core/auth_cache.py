@@ -8,6 +8,8 @@ Key scheme:
 
 Namespace is partitioned by token type to support both access + refresh rotation.
 """
+import hmac
+
 from config.config import settings
 from core.redis_client import get_redis
 
@@ -53,7 +55,10 @@ async def get_cached_token(user_id: str) -> str | None:
 async def is_token_valid(user_id: str, token: str) -> bool:
     """True when the given access token matches the one stored in Redis."""
     cached = await get_cached_token(user_id)
-    return cached == token
+    if cached is None or token is None:
+        return False
+    # Constant-time compare so token matching can't be probed via response timing.
+    return hmac.compare_digest(str(cached), str(token))
 
 
 # ── Refresh token ────────────────────────────────────────────────────────────
@@ -78,7 +83,10 @@ async def get_cached_refresh_token(user_id: str) -> str | None:
 async def is_refresh_token_valid(user_id: str, token: str) -> bool:
     """True when the given refresh token matches the one stored in Redis."""
     cached = await get_cached_refresh_token(user_id)
-    return cached == token
+    if cached is None or token is None:
+        return False
+    # Constant-time compare so token matching can't be probed via response timing.
+    return hmac.compare_digest(str(cached), str(token))
 
 
 # ── Logout (invalidate both) ─────────────────────────────────────────────────

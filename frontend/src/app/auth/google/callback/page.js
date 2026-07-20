@@ -11,7 +11,7 @@
  */
 import { Suspense, useEffect, useRef } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { useAuth } from '@/presentation/contexts/AuthContext';
+import { useAuth, GOOGLE_OAUTH_STATE_KEY } from '@/presentation/contexts/AuthContext';
 
 async function exchangeGoogleCode(code) {
   const res = await fetch('/api/auth/google', {
@@ -63,6 +63,19 @@ function GoogleCallbackContent() {
 
     if (!code) {
       router.replace('/login?google_error=no_code');
+      return;
+    }
+
+    // CSRF: the returned state must match the nonce we stored at initiation.
+    // Reject (and consume the nonce) otherwise — blocks forged/replayed callbacks.
+    const returnedState = searchParams.get('state');
+    let storedState = null;
+    try {
+      storedState = sessionStorage.getItem(GOOGLE_OAUTH_STATE_KEY);
+      sessionStorage.removeItem(GOOGLE_OAUTH_STATE_KEY);
+    } catch { /* ignore */ }
+    if (!returnedState || !storedState || returnedState !== storedState) {
+      router.replace('/login?google_error=invalid_state');
       return;
     }
 

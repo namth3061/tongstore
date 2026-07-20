@@ -2,6 +2,7 @@
 TongStore FastAPI Backend
 Clean Architecture: Route → Controller → Service → Repo → PostgreSQL
 """
+import asyncio
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
@@ -21,10 +22,11 @@ from core.redis_client import get_redis, close_redis
 @asynccontextmanager
 async def lifespan(app):
     """Startup → run app → shutdown."""
-    # Verify Redis connection on startup
+    # Verify Redis on startup, but never let it block the app from serving:
+    # wait_for caps the ping so a hung/broken Redis degrades instead of hanging startup.
     try:
         redis = await get_redis()
-        await redis.ping()
+        await asyncio.wait_for(redis.ping(), timeout=3)
         print("[startup] Redis connected")
     except Exception as exc:
         print(f"[startup] Redis unavailable — auth cache disabled: {exc}")

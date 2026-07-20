@@ -128,6 +128,30 @@ def validate_pickup_config() -> None:
         )
 
 
+async def get_order_info(code: str, code_type: str = "1") -> dict[str, Any]:
+    """
+    GET /v1/platform/orders/info — tra cứu trạng thái vận chuyển thật + mã vận đơn.
+
+    code_type: "1" = tra theo superai_code, "2" = tra theo soc (mã đơn của mình).
+    Trả về dict `data` gồm: status, status_name, carrier_code, carrier_name,
+    superai_code, superai_shortcode, soc. Raise SuperAIError khi lỗi.
+    """
+    token = (settings.superai_token or "").strip()
+    if not token:
+        raise SuperAIError("Chưa cấu hình SUPERAI_TOKEN.")
+    if not (code or "").strip():
+        raise SuperAIError("Thiếu mã tra cứu SuperAI.")
+    url = f"{_base_url()}/v1/platform/orders/info"
+    params = {"code": str(code).strip(), "type": str(code_type)}
+    async with httpx.AsyncClient(timeout=15.0) as client:
+        r = await client.get(url, headers=_headers(json_body=False), params=params)
+    if r.status_code >= 400:
+        raise SuperAIError(f"HTTP {r.status_code} khi tra cứu đơn SuperAI.", r.status_code)
+    env = _parse_envelope(r.json())
+    data = env.get("data")
+    return data if isinstance(data, dict) else env
+
+
 async def create_shipment(body: dict[str, Any]) -> dict[str, Any]:
     """POST /v1/platform/orders/create → data dict."""
     if not (settings.superai_token or "").strip():

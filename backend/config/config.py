@@ -4,7 +4,7 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 class Settings(BaseSettings):
     APP_NAME: str = "TongStore API"
     APP_VERSION: str = "1.0.0"
-    DEBUG: bool = True
+    DEBUG: bool = False  # secure default: prod without DEBUG=true enforces reCAPTCHA. Dev sets DEBUG=true in .env.
     HOST: str = "0.0.0.0"
     PORT: int = 8000
     DATABASE_URL: str = "postgresql+asyncpg://postgres:123456@localhost:5432/tongstore"

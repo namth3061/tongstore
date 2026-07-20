@@ -13,6 +13,7 @@ from features.order.order_schema import (
     OrderResponse,
     OrderListResponse,
     OrderStatusUpdate,
+    OrderTrackingListResponse,
 )
 from features.order.order_controller import OrderController
 from features.order.order_service import OrderService
@@ -38,6 +39,22 @@ async def create_order(
     order = await ctrl.create_order(data, current.user_id)
     notify_order_created(order, created_by=f"Khách hàng: {current.user_id}")
     return order
+
+
+@router.get("/track", response_model=OrderTrackingListResponse)
+async def track_orders(
+    phone: str = Query(..., min_length=6, max_length=20, description="SĐT khách để tra cứu đơn"),
+    order_svc: OrderService = Depends(order_service),
+    product_svc: ProductService = Depends(product_service),
+):
+    """
+    Public: tra cứu đơn hàng bằng SĐT (không cần đăng nhập).
+    Trả về mỗi đơn kèm 2 phần trạng thái:
+      1) order_stage (hành trình quốc tế → VN, admin đặt)
+      2) shipping (vận chuyển nội địa realtime từ SuperAI + mã vận đơn)
+    """
+    ctrl = make_ctrl(order_svc, product_svc)
+    return await ctrl.track_by_phone(phone)
 
 
 @router.get("/me", response_model=OrderListResponse)
@@ -70,6 +87,7 @@ async def update_my_order_status(
     data: OrderStatusUpdate,
     current: CurrentCustomer = Depends(auth_required),
     order_svc: OrderService = Depends(order_service),
+    product_svc: ProductService = Depends(product_service),
 ):
     """Update status for own order with transition validation."""
     allowed = {OrderStatus.CANCELLED}
@@ -78,5 +96,6 @@ async def update_my_order_status(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="Customers can only cancel their own orders",
         )
-    ctrl = make_ctrl(order_svc, None)
+    # Pass product_svc so a customer cancellation restores stock, matching the admin path.
+    ctrl = make_ctrl(order_svc, product_svc)
     return await ctrl.update_user_status(current.user_id, order_id, data.status)

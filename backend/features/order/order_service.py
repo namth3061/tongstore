@@ -8,12 +8,22 @@ Implements:
   - Stock restoration on cancellation
   - Valid status transitions only
 """
+import asyncio
+import time
+
 from config.enum.enum_product import OrderStatus
 from config.config import settings
+from config.helper import normalize_vn_phone
 from core.baseservice import BaseService
 from features.models import Order, OrderItem, Product
 from features.order.order_repo import OrderRepo
 from features.order.order_schema import OrderCreate, OrderShippingUpdate, OrderEditUpdate
+
+
+# Short-lived cache for realtime SuperAI shipment lookups (keyed by superai_code).
+# Realtime-when-viewed, but coalesces repeated views/refreshes within the TTL.
+_SHIPMENT_CACHE: dict[str, tuple[float, dict]] = {}
+_SHIPMENT_TTL = 60.0  # seconds
 
 
 # Valid status transitions graph
@@ -76,6 +86,71 @@ class OrderService(BaseService[Order]):
     async def patch_order_fields(self, id: str, **kwargs) -> Order | None:
         """Partial update on Order (e.g. SuperAI sync columns)."""
         return await self._repo.update(id, **kwargs)
+
+    async def update_stage(self, id: str, stage: str, note: str | None = None) -> Order | None:
+        """Admin sets the phần-1 international-journey stage (+ optional note)."""
+        order = await self._repo.get_with_items(id)
+        if not order:
+            return None
+        kwargs: dict = {"order_stage": stage}
+        if note is not None:
+            kwargs["order_stage_note"] = note
+        await self._repo.update(id, **kwargs)
+        return await self._repo.get_with_items(id)
+
+    # ── Public tracking (phần 2: realtime SuperAI) ───────────────────────────────
+
+    async def _fetch_shipment_status(self, order: Order) -> dict | None:
+        """
+        Realtime SuperAI shipping status for one order (short TTL cache).
+        Returns None when no shipment exists or SuperAI is unavailable (graceful).
+        """
+        code = (getattr(order, "superai_superai_code", None) or "").strip()
+        if not code:
+            return None  # no SuperAI shipment created for this order yet
+
+        now = time.monotonic()
+        cached = _SHIPMENT_CACHE.get(code)
+        if cached and now - cached[0] < _SHIPMENT_TTL:
+            return cached[1]
+
+        from features.superai.superai_client import get_order_info, SuperAIError
+        try:
+            data = await get_order_info(code, code_type="1")
+        except (SuperAIError, Exception):
+            # Degrade to stored fields so the customer still sees the tracking code.
+            return {
+                "superai_code": code,
+                "shortcode": getattr(order, "superai_shortcode", None),
+                "carrier_name": getattr(order, "superai_carrier_name", None),
+                "carrier_tracking": getattr(order, "superai_carrier_tracking", None),
+                "status": None,
+                "status_name": None,
+            }
+
+        result = {
+            "superai_code": data.get("superai_code") or code,
+            "shortcode": data.get("superai_shortcode") or getattr(order, "superai_shortcode", None),
+            "carrier_name": data.get("carrier_name") or getattr(order, "superai_carrier_name", None),
+            "carrier_tracking": data.get("carrier_code") or getattr(order, "superai_carrier_tracking", None),
+            "status": data.get("status"),
+            "status_name": data.get("status_name"),
+        }
+        _SHIPMENT_CACHE[code] = (now, result)
+        return result
+
+    async def track_by_phone(self, phone: str) -> list[dict]:
+        """
+        Public lookup by phone. Returns [{order, shipping}] with realtime SuperAI
+        status fetched concurrently for orders that have a shipment.
+        """
+        normalized = normalize_vn_phone(phone)
+        core = normalized[-9:] if len(normalized) >= 9 else normalized
+        orders = await self._repo.get_by_phone(core)
+        if not orders:
+            return []
+        statuses = await asyncio.gather(*(self._fetch_shipment_status(o) for o in orders))
+        return [{"order": o, "shipping": s} for o, s in zip(orders, statuses)]
 
     async def list_orders(self, skip: int = 0, limit: int = 100) -> list[Order]:
         return await self._repo.get_all_with_items(skip, limit)

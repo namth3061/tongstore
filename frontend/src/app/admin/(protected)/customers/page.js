@@ -19,13 +19,10 @@ export default function AdminCustomersPage() {
     setLoading(true);
     setError('');
     try {
+      // getCustomers() runs normalizeList, which guarantees `customers` is an array.
       const data = await adminApi.getCustomers();
-      const raw =
-        data.customers ??
-        data.items ??
-        data.data ??
-        (Array.isArray(data) ? data : []);
-      const normalized = (Array.isArray(raw) ? raw : []).map((c) => ({
+      const raw = Array.isArray(data?.customers) ? data.customers : [];
+      const normalized = raw.map((c) => ({
         ...c,
         id: c?.id ?? c?.customer_id ?? null,
       }));

@@ -134,7 +134,8 @@ class DashboardRepo:
             .limit(limit)
         )
         result = await self._session.execute(stmt)
-        product_ids = [row.product_id for row in result.all()]
+        rows = result.all()  # cursor is single-use — capture once, reuse below
+        product_ids = [row.product_id for row in rows]
 
         # Fetch product names
         products = {}
@@ -149,7 +150,7 @@ class DashboardRepo:
                 "product_name": products.get(row.product_id, "Unknown"),
                 "total_quantity": row.total_quantity,
             }
-            for row in result.all()
+            for row in rows
         ]
 
     async def recent_orders(self, limit: int = 10) -> list[dict]:

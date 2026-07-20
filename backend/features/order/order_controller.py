@@ -4,6 +4,7 @@ OrderController — thin layer between router and service.
 from fastapi import HTTPException, status
 
 from config.enum.enum_product import OrderStatus
+from config.enum.enum_product import order_stage_label as _stage_label
 from core.basecontroller import BaseController
 from features.order.order_schema import (
     OrderCreate,
@@ -12,8 +13,13 @@ from features.order.order_schema import (
     OrderResponse,
     OrderListResponse,
     OrderStatusUpdate,
+    OrderStageUpdate,
     OrderShippingUpdate,
     OrderCustomerResponse,
+    OrderTrackingResponse,
+    OrderTrackingListResponse,
+    TrackingItem,
+    TrackingShipping,
 )
 from features.order.order_service import OrderService
 from features.product.product_service import ProductService
@@ -201,6 +207,37 @@ class OrderController(BaseController[OrderService]):
             raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Không có quyền truy cập.")
         return self._map_order(order)
 
+    async def track_by_phone(self, phone: str) -> OrderTrackingListResponse:
+        """Public: build the 2-part status view for all orders of a phone number."""
+        rows = await self._svc.track_by_phone(phone)
+        orders_out: list[OrderTrackingResponse] = []
+        for row in rows:
+            o = row["order"]
+            ship = row["shipping"]
+            status_val = o.status.value if hasattr(o.status, "value") else o.status
+            orders_out.append(
+                OrderTrackingResponse(
+                    id=o.id,
+                    created_at=o.created_at,
+                    status=OrderStatus(status_val),
+                    total=o.total or 0,
+                    order_stage=o.order_stage or "ordered",
+                    order_stage_label=_stage_label(o.order_stage),
+                    order_stage_note=o.order_stage_note,
+                    items=[
+                        TrackingItem(
+                            product_name=getattr(it.product, "name", None),
+                            unit_name=getattr(it.unit, "name", None),
+                            size=it.size,
+                            quantity=it.quantity,
+                        )
+                        for it in o.items
+                    ],
+                    shipping=TrackingShipping(**ship) if ship else None,
+                )
+            )
+        return OrderTrackingListResponse(phone=phone, total=len(orders_out), orders=orders_out)
+
     async def update_user_status(self, user_id: str, order_id: str, new_status: OrderStatus) -> OrderResponse:
         """Update status for own order only (customer-facing)."""
         order = await self._svc.get_order(order_id)
@@ -214,6 +251,28 @@ class OrderController(BaseController[OrderService]):
             raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc))
         if not updated:
             raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Không tìm thấy đơn hàng.")
+
+        # On cancellation: restore stock for each unit (mirror of admin_update_status).
+        # Without this a customer cancel silently leaked the decremented stock.
+        if (
+            new_status == OrderStatus.CANCELLED
+            and self._product_svc
+            and order.items
+        ):
+            from collections import defaultdict
+            by_product: dict[str, list[dict]] = defaultdict(list)
+            for item in order.items:
+                by_product[item.product_id].append({
+                    "unit_id": item.unit_id,
+                    "quantity": item.quantity,
+                })
+            for pid, units in by_product.items():
+                self._product_svc.enqueue_stock_adjust(
+                    product_id=pid,
+                    action="order_delete",
+                    units=units,
+                )
+
         return self._map_order(updated)
 
     # ── Admin ──────────────────────────────────────────────────────────────────
@@ -284,6 +343,13 @@ class OrderController(BaseController[OrderService]):
                     units=units,
                 )
 
+        return self._map_order(order)
+
+    async def admin_update_stage(self, id: str, data: OrderStageUpdate) -> OrderResponse:
+        """Admin sets the phần-1 international-journey stage + note."""
+        order = await self._svc.update_stage(id, data.order_stage.value, data.order_stage_note)
+        if not order:
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Không tìm thấy đơn hàng.")
         return self._map_order(order)
 
     async def admin_update_shipping(self, id: str, data: OrderShippingUpdate) -> OrderResponse:

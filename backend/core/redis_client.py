@@ -19,6 +19,11 @@ async def get_redis() -> redis.Redis:
             settings.REDIS_URL,
             encoding="utf-8",
             decode_responses=True,
+            # Bounded timeouts: without these, a Redis that accepts the TCP connection
+            # but never answers (broken/half-open server) hangs every call forever —
+            # including the startup ping, which then blocks the whole app from binding.
+            socket_connect_timeout=2,
+            socket_timeout=2,
         )
     return _redis_pool
 

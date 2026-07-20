@@ -25,7 +25,7 @@ export async function GET(request) {
 
 export async function POST(request) {
   const token = getToken(request);
-  const body = await request.json();
+  const body = await request.json().catch(() => ({})); // logout may be sent with no body
   const res = await axios.post(`${FASTAPI}/api/v1/admin/auth/logout`, body, {
     headers: {
       'Content-Type': 'application/json',

@@ -102,6 +102,15 @@ async def admin_auth_required(
             headers={"WWW-Authenticate": "Bearer"},
         )
 
+    # Banning a staff account must invalidate live tokens, not just block new logins.
+    _status_val = user.status.value if hasattr(user.status, "value") else str(user.status or "")
+    if _status_val.lower() == "banned":
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Tài khoản đã bị khóa.",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+
     return CurrentAdmin(user)
 
 

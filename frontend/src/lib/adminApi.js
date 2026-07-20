@@ -94,6 +94,24 @@ function formatApiErrorMessage(errPayload, status) {
   return fallback;
 }
 
+/**
+ * Build an Error for a failed response, and on 401 clear auth + bounce to login.
+ * Single source of truth so the success and network-error paths never diverge.
+ */
+function raiseApiError(status, errPayload) {
+  if (status === 401) {
+    _clearToken();
+    _clearUser();
+    if (typeof window !== 'undefined' && !window.location.pathname.startsWith('/admin/login')) {
+      window.location.replace('/admin/login');
+    }
+  }
+  const e = new Error(formatApiErrorMessage(errPayload, status));
+  e.status = status;
+  e.raw = errPayload;
+  return e;
+}
+
 /** Core axios wrapper — routes through Next.js proxy with Bearer token */
 async function adminFetch(path, options = {}) {
   const token = _getToken();
@@ -129,40 +147,16 @@ async function adminFetch(path, options = {}) {
     });
 
     if (res.status === 204) return null;
-
-    if (res.status >= 400) {
-      const errPayload = res.data;
-      if (res.status === 401) {
-        _clearToken();
-        _clearUser();
-        if (typeof window !== 'undefined' && !window.location.pathname.startsWith('/admin/login')) {
-          window.location.replace('/admin/login');
-        }
-      }
-      const e = new Error(formatApiErrorMessage(errPayload, res.status));
-      e.status = res.status;
-      e.raw = errPayload;
-      throw e;
-    }
+    if (res.status >= 400) throw raiseApiError(res.status, res.data);
 
     return res.data;
   } catch (err) {
+    // Our own thrown error already carries status/raw — propagate unchanged.
+    if (err instanceof Error && typeof err.status === 'number') throw err;
+    // Network error (no response) — nothing to format.
     if (!axios.isAxiosError(err) || !err.response) throw err;
-    const status = err.response.status;
-    const errPayload = err.response.data;
-
-    if (status === 401) {
-      _clearToken();
-      _clearUser();
-      if (typeof window !== 'undefined' && !window.location.pathname.startsWith('/admin/login')) {
-        window.location.replace('/admin/login');
-      }
-    }
-
-    const e = new Error(formatApiErrorMessage(errPayload, status));
-    e.status = status;
-    e.raw = errPayload;
-    throw e;
+    // Defensive: axios rejected with a response (custom validateStatus/interceptor).
+    throw raiseApiError(err.response.status, err.response.data);
   }
 }
 
@@ -348,6 +342,14 @@ export async function adminUpdateOrderStatus(id, status) {
   return adminFetch(`/admin/orders/${id}/status`, {
     method: 'PATCH',
     body: JSON.stringify({ status }),
+  });
+}
+
+export async function adminUpdateOrderStage(id, data) {
+  // data: { order_stage, order_stage_note }
+  return adminFetch(`/admin/orders/${id}/stage`, {
+    method: 'PATCH',
+    body: JSON.stringify(data),
   });
 }
 
@@ -639,6 +641,7 @@ export const adminApi = {
   getSuperAiCarriers: adminGetSuperAiCarriers,
   editOrder: adminEditOrder,
   updateOrderStatus: adminUpdateOrderStatus,
+  updateOrderStage: adminUpdateOrderStage,
   deleteOrder: adminDeleteOrder,
   getCustomers: adminGetCustomers,
   getCustomer: adminGetCustomer,

@@ -2,7 +2,7 @@
 from sqlalchemy import Enum, ForeignKey, Integer, String
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
-from config.enum.enum_product import OrderStatus
+from config.enum.enum_product import OrderStatus, OrderStage
 from core.basemodel import BaseModel
 
 
@@ -15,6 +15,11 @@ class Order(BaseModel):
         default=OrderStatus.PENDING,
         nullable=False,
     )
+    # Phần 1: trạng thái hành trình quốc tế → VN (admin đặt thủ công) + ghi chú tự do.
+    order_stage: Mapped[str] = mapped_column(
+        String(30), default=OrderStage.ORDERED.value, server_default=OrderStage.ORDERED.value, nullable=False
+    )
+    order_stage_note: Mapped[str | None] = mapped_column(String(500), nullable=True)
     subtotal: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
     tax: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
     total: Mapped[int] = mapped_column(Integer, nullable=False, default=0)

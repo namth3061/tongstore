@@ -60,6 +60,32 @@ class OrderRepo(BaseRepo[Order]):
         result = await self._session.execute(stmt)
         return list(result.scalars().all())
 
+    async def get_by_phone(self, phone_core9: str, limit: int = 50) -> list[Order]:
+        """
+        Public tracking: match on the LAST 9 digits after stripping all separators,
+        so "+84 91 2409909", "0912409909" and "(091) 240-9909" all match. Eager-loads items.
+        """
+        if not phone_core9:
+            return []
+        # Postgres: strip non-digits then compare the last 9 digits (format-agnostic).
+        digits_only = func.regexp_replace(Order.customer_phone, "[^0-9]", "", "g")
+        stmt = (
+            select(Order)
+            .where(
+                Order.deleted_at.is_(None),
+                Order.customer_phone.isnot(None),
+                func.right(digits_only, 9) == phone_core9,
+            )
+            .options(
+                selectinload(Order.items).selectinload(OrderItem.product),
+                selectinload(Order.items).selectinload(OrderItem.unit),
+            )
+            .order_by(Order.created_at.desc())
+            .limit(limit)
+        )
+        result = await self._session.execute(stmt)
+        return list(result.scalars().all())
+
     async def update_status(self, id: str, status: OrderStatus) -> Order | None:
         """Update status, then reload with items/eager-loaded relations for the response."""
         await self.update(id, status=status)

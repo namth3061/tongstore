@@ -13,9 +13,14 @@ export const fastapiClient = axios.create({
   validateStatus: () => true,
 });
 
+/** Strip the "Bearer " scheme case-insensitively (RFC 7235 allows lowercase). */
+function extractBearer(request) {
+  return (request?.headers?.get?.('authorization') || '').replace(/^Bearer\s+/i, '');
+}
+
 /** JSON requests with optional Bearer from incoming Next request. */
 export function jsonHeaders(request, extra = {}) {
-  const token = request?.headers?.get?.('authorization')?.replace('Bearer ', '') || '';
+  const token = extractBearer(request);
   return {
     'Content-Type': 'application/json',
     ...(token ? { Authorization: `Bearer ${token}` } : {}),
@@ -25,7 +30,7 @@ export function jsonHeaders(request, extra = {}) {
 
 /** Multipart / file upload — do not set Content-Type (boundary). */
 export function authHeadersOnly(request) {
-  const token = request?.headers?.get?.('authorization')?.replace('Bearer ', '') || '';
+  const token = extractBearer(request);
   return token ? { Authorization: `Bearer ${token}` } : {};
 }
 

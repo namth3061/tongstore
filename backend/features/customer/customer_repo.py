@@ -15,7 +15,11 @@ class CustomerRepo(BaseRepo[Customer]):
         super().__init__(session, Customer)
 
     async def get_by_email(self, email: str) -> Customer | None:
-        stmt = select(Customer).where(Customer.email == email)
+        if not email:
+            return None
+        # Case-insensitive: "Alice@x.com" and "alice@x.com" are the same mailbox,
+        # so registration dedup and Google account-linking must not be fooled by case.
+        stmt = select(Customer).where(func.lower(Customer.email) == email.strip().lower())
         result = await self._session.execute(stmt)
         return result.scalars().first()
 

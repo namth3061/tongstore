@@ -15,7 +15,10 @@ class UserRepo(BaseRepo[User]):
         super().__init__(session, User)
 
     async def get_by_email(self, email: str) -> User | None:
-        stmt = select(User).where(User.email == email)
+        if not email:
+            return None
+        # Case-insensitive so login and dedup treat "Admin@x.com" == "admin@x.com".
+        stmt = select(User).where(func.lower(User.email) == email.strip().lower())
         result = await self._session.execute(stmt)
         return result.scalar_one_or_none()
 

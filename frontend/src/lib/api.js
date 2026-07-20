@@ -340,8 +340,9 @@ export async function register(fullName, phone, password, email = null) {
 /** Get current user — requires token in Authorization header */
 export async function getMe() {
   const token = _getToken();
+  // Never send "Bearer null": the 401 it triggers would wipe a guest's cart/wishlist.
   return apiFetch('/users/me', {
-    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+    headers: token ? { Authorization: `Bearer ${token}` } : {},
   });
 }
 
@@ -357,9 +358,10 @@ export async function getCustomerMe() {
 /** Logout current user */
 export async function logoutUser() {
   const token = _getToken();
+  if (!token) return null; // nothing to revoke; avoid a "Bearer null" 401 that wipes localStorage
   return apiFetch('/users/logout', {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+    headers: { Authorization: `Bearer ${token}` },
   });
 }
 
@@ -387,7 +389,14 @@ function _getToken() {
 }
 
 function _setToken(token) {
-  if (typeof window !== 'undefined') localStorage.setItem(TOKEN_KEY, token);
+  if (typeof window === 'undefined') return;
+  // Guard against setAuth(undefined/null): localStorage would store the literal
+  // string "undefined"/"null", which reads back as a truthy (but bogus) token.
+  if (token == null || token === '') {
+    localStorage.removeItem(TOKEN_KEY);
+    return;
+  }
+  localStorage.setItem(TOKEN_KEY, String(token));
 }
 
 function _clearToken() {

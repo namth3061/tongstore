@@ -19,7 +19,10 @@ class SettingsService(BaseService[Settings]):
         Create the setting row if key doesn't exist;
         update it in-place if it does.
         """
-        return await self._repo.upsert_by_key(key, **data.model_dump())
+        # exclude_unset: only write the fields the caller actually sent. Without it,
+        # SettingsUpsert's defaults (group="general", is_active=True) would overwrite
+        # an existing setting's group/is_active on every value-only update.
+        return await self._repo.upsert_by_key(key, **data.model_dump(exclude_unset=True))
 
     # ── Reads ─────────────────────────────────────────────────────────────────
 

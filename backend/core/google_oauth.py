@@ -17,12 +17,13 @@ from config.config import settings
 
 GOOGLE_TOKEN_URL = "https://oauth2.googleapis.com/token"
 GOOGLE_USERINFO_URL = "https://www.googleapis.com/oauth2/v3/userinfo"
-GOOGLE_ISSUERS = ["https://accounts.google.com", "https://accounts.google.com/"]
+GOOGLE_CERTS_URL = "https://www.googleapis.com/oauth2/v3/certs"
+GOOGLE_ISSUERS = ("https://accounts.google.com", "https://accounts.google.com/")
 
 
-def exchange_google_code(code: str, redirect_uri: str) -> dict:
+async def exchange_google_code(code: str, redirect_uri: str) -> dict:
     """
-    Exchange Google authorization code for user info.
+    Exchange Google authorization code for verified user info.
 
     Returns:
         {
@@ -33,7 +34,7 @@ def exchange_google_code(code: str, redirect_uri: str) -> dict:
         }
 
     Raises:
-        ValueError — on any Google API error
+        ValueError — on any Google API error or id_token verification failure
     """
     payload = {
         "code":          code,
@@ -43,46 +44,64 @@ def exchange_google_code(code: str, redirect_uri: str) -> dict:
         "grant_type":    "authorization_code",
     }
 
-    with httpx.Client(timeout=10.0) as client:
-        resp = client.post(GOOGLE_TOKEN_URL, data=payload)
+    # AsyncClient so the Google round-trip doesn't block the event loop.
+    async with httpx.AsyncClient(timeout=10.0) as client:
+        resp = await client.post(GOOGLE_TOKEN_URL, data=payload)
 
     if resp.status_code != 200:
         raise ValueError(f"Google token exchange failed: {resp.status_code} — {resp.text}")
 
-    token_data = resp.json()
-
-    id_token = token_data.get("id_token")
+    id_token = resp.json().get("id_token")
     if not id_token:
         raise ValueError("Google did not return an id_token.")
 
-    # Decode without verifying signature — Google signed it; we trust Google's HTTPS.
-    # For stricter security, verify against Google's public keys:
-    #   https://www.googleapis.com/oauth2/v3/certs
     try:
-        user_info = _decode_id_token(id_token)
+        return await _decode_id_token(id_token)
     except JWTError as exc:
-        raise ValueError(f"Failed to decode Google id_token: {exc}")
-
-    return user_info
+        raise ValueError(f"Invalid Google id_token: {exc}")
 
 
-def _decode_id_token(id_token: str) -> dict:
+async def _fetch_google_certs() -> dict:
+    """Fetch Google's OAuth2 JWKS (public signing keys) for id_token verification."""
+    async with httpx.AsyncClient(timeout=10.0) as client:
+        resp = await client.get(GOOGLE_CERTS_URL)
+    resp.raise_for_status()
+    return resp.json()
+
+
+async def _decode_id_token(id_token: str) -> dict:
     """
-    Decode a Google ID token payload (RS256 / asymmetric).
-    Extracts claims without signature verification since Google uses HTTPS.
+    Verify a Google ID token: RS256 signature against Google's JWKS, audience
+    (our client_id), issuer, and expiry. Only then trust its claims.
 
-    Returns dict with: sub, email, name, picture, email_verified, ...
+    Returns dict with: sub, email, name, picture.
     """
-    # google-api-python-library pattern: decode without verification
-    # Full verification would fetch https://www.googleapis.com/oauth2/v3/certs
-    payload = jwt.get_unverified_claims(id_token)
+    jwks = await _fetch_google_certs()
+    # jwt.decode verifies signature (via JWKS), `aud` == our client_id, and `exp`.
+    claims = jwt.decode(
+        id_token,
+        jwks,
+        algorithms=["RS256"],
+        audience=settings.google_client_id,
+        options={"verify_at_hash": False},  # no access_token supplied to cross-check
+    )
 
-    if not payload.get("email"):
+    if claims.get("iss") not in GOOGLE_ISSUERS:
+        raise JWTError(f"Untrusted id_token issuer: {claims.get('iss')!r}")
+
+    if not claims.get("email"):
         raise ValueError("Google id_token missing 'email' claim.")
 
+    # Reject unverified emails: an id_token with email_verified=false lets an
+    # attacker who controls an unconfirmed Google address claim someone else's
+    # email and get auto-linked to their existing account in authenticate_google.
+    email_verified = claims.get("email_verified")
+    if email_verified not in (True, "true", "True"):
+        raise ValueError("Google id_token email is not verified.")
+
     return {
-        "sub":     payload["sub"],        # Google unique ID
-        "email":   payload["email"],
-        "name":    payload.get("name", ""),
-        "picture": payload.get("picture"),
+        "sub":     claims["sub"],        # Google unique ID
+        "email":   claims["email"],
+        "name":    claims.get("name", ""),
+        "picture": claims.get("picture"),
     }

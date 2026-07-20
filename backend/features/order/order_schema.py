@@ -1,9 +1,10 @@
 from datetime import datetime
 
-from pydantic import BaseModel, Field, model_validator, field_validator
+from pydantic import BaseModel, Field, model_validator, field_validator, computed_field
 from typing import Optional
 
-from config.enum.enum_product import OrderStatus
+from config.enum.enum_product import OrderStatus, OrderStage
+from config.enum.enum_product import order_stage_label as _stage_label
 
 
 # ── Nested customer object for order response ──────────────────────────────────────
@@ -111,6 +112,8 @@ class OrderResponse(BaseModel):
     """Full order response (admin)."""
     id: str
     status: OrderStatus
+    order_stage: str = OrderStage.ORDERED.value
+    order_stage_note: str | None = None
     subtotal: int
     tax: int
     total: int
@@ -131,6 +134,11 @@ class OrderResponse(BaseModel):
     class Config:
         from_attributes = True
 
+    @computed_field
+    @property
+    def order_stage_label(self) -> str:
+        return _stage_label(self.order_stage)
+
 
 class OrderListResponse(BaseModel):
     """Paginated order list response."""
@@ -145,6 +153,49 @@ class OrderListResponse(BaseModel):
 class OrderStatusUpdate(BaseModel):
     """Update order status — validates transitions in service layer."""
     status: OrderStatus
+
+
+class OrderStageUpdate(BaseModel):
+    """Admin sets the international-journey stage (phần 1) + optional note."""
+    order_stage: OrderStage
+    order_stage_note: str | None = Field(None, max_length=500)
+
+
+# ── Public order tracking (tra cứu bằng SĐT, không cần đăng nhập) ────────────────
+
+class TrackingItem(BaseModel):
+    product_name: str | None = None
+    unit_name: str | None = None
+    size: str | None = None
+    quantity: int
+
+
+class TrackingShipping(BaseModel):
+    """Phần 2: trạng thái vận chuyển nội địa realtime từ SuperAI."""
+    superai_code: str | None = None
+    shortcode: str | None = None
+    carrier_name: str | None = None
+    carrier_tracking: str | None = None
+    status: str | None = None
+    status_name: str | None = None
+
+
+class OrderTrackingResponse(BaseModel):
+    id: str
+    created_at: datetime
+    status: OrderStatus
+    total: int
+    order_stage: str
+    order_stage_label: str
+    order_stage_note: str | None = None
+    items: list[TrackingItem] = []
+    shipping: TrackingShipping | None = None
+
+
+class OrderTrackingListResponse(BaseModel):
+    phone: str
+    total: int
+    orders: list[OrderTrackingResponse] = []
 
 
 class OrderShippingUpdate(BaseModel):

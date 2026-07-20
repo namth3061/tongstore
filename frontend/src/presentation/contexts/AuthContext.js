@@ -15,6 +15,19 @@ const AuthContext = createContext(null);
 
 // ─── Internal helpers — customer feature (phone-based auth) ─────────────────────
 
+/** FastAPI's `detail` can be a string OR a validation array; flatten to a message. */
+function errorMessage(data, status) {
+  const d = data?.detail;
+  if (typeof d === 'string' && d.trim()) return d.trim();
+  if (Array.isArray(d)) {
+    const parts = d
+      .map((i) => (typeof i === 'string' ? i : i?.msg))
+      .filter(Boolean);
+    if (parts.length) return parts.join('; ');
+  }
+  return `Lỗi ${status}`;
+}
+
 async function customerLogin(phone, password) {
   const res = await fetch('/api/customers/login', {
     method: 'POST',
@@ -22,7 +35,7 @@ async function customerLogin(phone, password) {
     body: JSON.stringify({ phone, password }),
   });
   const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error(data.detail || `Lỗi ${res.status}`);
+  if (!res.ok) throw new Error(errorMessage(data, res.status));
   return data; // { access_token, refresh_token, user }
 }
 
@@ -33,7 +46,7 @@ async function customerRegister(fullName, phone, password) {
     body: JSON.stringify({ full_name: fullName, phone, password }),
   });
   const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error(data.detail || `Lỗi ${res.status}`);
+  if (!res.ok) throw new Error(errorMessage(data, res.status));
   return data; // { id, phone, full_name, role }
 }
 
@@ -49,9 +62,19 @@ async function customerLogout(token) {
  * Build the Google OAuth URL for server-side redirect.
  * The redirect lands at FastAPI which then redirects to our frontend callback.
  */
+/** Storage key for the OAuth CSRF state nonce (verified on the callback). */
+export const GOOGLE_OAUTH_STATE_KEY = 'google_oauth_state';
+
 export function getGoogleOAuthUrl() {
   const clientId   = process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID || '';
   const callback   = `${window.location.origin}/auth/google/callback`;
+  // CSRF protection: a random nonce we stash client-side and re-check on return.
+  // Without it, an attacker can feed a victim their own Google `code`, linking the
+  // victim's session to the attacker's identity (RFC 6749 §10.12).
+  const state = (typeof crypto !== 'undefined' && crypto.randomUUID)
+    ? crypto.randomUUID()
+    : `${Math.random().toString(36).slice(2)}${Date.now().toString(36)}`;
+  try { sessionStorage.setItem(GOOGLE_OAUTH_STATE_KEY, state); } catch { /* ignore */ }
   const params = new URLSearchParams({
     client_id:     clientId,
     redirect_uri:  callback,
@@ -59,6 +82,7 @@ export function getGoogleOAuthUrl() {
     scope:         'openid email profile',
     access_type:   'offline',
     prompt:        'consent',
+    state,
   });
   return `https://accounts.google.com/o/oauth2/v2/auth?${params}`;
 }

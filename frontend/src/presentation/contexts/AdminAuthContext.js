@@ -64,8 +64,8 @@ export function AdminAuthProvider({ children }) {
     try {
       const data = await adminLogin(email, password, recaptchaToken);
 
-      // Validate admin role
-      if (data.user?.role !== 'admin') {
+      // Validate admin role (case-insensitive, matching the bootstrap check)
+      if (String(data.user?.role ?? '').toLowerCase() !== 'admin') {
         throw new Error('Bạn không có quyền truy cập trang quản trị.');
       }
 
