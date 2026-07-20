@@ -7,7 +7,7 @@ class Settings(BaseSettings):
     DEBUG: bool = False  # secure default: prod without DEBUG=true enforces reCAPTCHA. Dev sets DEBUG=true in .env.
     HOST: str = "0.0.0.0"
     PORT: int = 8000
-    DATABASE_URL: str = "=postgresql://postgres:Aa123456@localhost:5432/tongstore"
+    DATABASE_URL: str = "postgresql+asyncpg://postgres:Aa123456@localhost:5432/tongstore"
 
     # JWT -- MUST be set in .env for production
     JWT_SECRET_KEY: str = "changeme-very-secret-key-min-32-chars!!"
