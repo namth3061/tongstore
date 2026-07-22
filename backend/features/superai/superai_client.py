@@ -120,7 +120,8 @@ def build_webhook_callback_url() -> str:
         or (settings.public_api_base_url or "").strip()
         or (settings.app_base_url or "").strip()
     ).rstrip("/")
-    url = f"{base}/api/v1/superai/webhook"
+    # Public domain chạy Next.js → phải qua proxy /api/superai/webhook (không phải /api/v1).
+    url = f"{base}/api/superai/webhook"
     secret = (settings.superai_webhook_secret or "").strip()
     if secret:
         url = f"{url}?secret={secret}"
