@@ -23,7 +23,8 @@ const STAGE_STYLES = {
 
 function OrderCard({ order }) {
   const ship = order.shipping;
-  const trackingCode = ship?.carrier_tracking || ship?.superai_code || ship?.shortcode || null;
+  // Mã đơn vị vận chuyển (spx/jt/vtps...). KHÔNG fallback sang superai_code (mã sàn).
+  const carrierCode = ship?.carrier_tracking || null;
   const stageClass = STAGE_STYLES[order.order_stage] || 'bg-gray-100 text-gray-700';
 
   return (
@@ -55,6 +56,12 @@ function OrderCard({ order }) {
         ))}
       </ul>
 
+      {/* Thu hộ COD */}
+      <div className="flex items-center justify-between text-sm">
+        <span className="text-gray-500">Thu hộ (COD)</span>
+        <span className="font-semibold text-gray-900">{formatVND(order.cod ?? order.total)}</span>
+      </div>
+
       {/* Part 1 — order stage (international journey) */}
       <div className="flex items-start gap-3">
         <Globe2 size={18} className="text-gray-400 mt-0.5 shrink-0" />
@@ -80,11 +87,13 @@ function OrderCard({ order }) {
                 {ship.status_name || 'Đang cập nhật'}
               </span>
               <div className="text-sm text-gray-600">
-                {ship.carrier_name && <p>Đơn vị: {ship.carrier_name}</p>}
-                {trackingCode && (
+                {ship.carrier_name && <p>Đơn vị vận chuyển: {ship.carrier_name}</p>}
+                {carrierCode ? (
                   <p>
-                    Mã vận đơn: <span className="font-mono font-semibold text-gray-900">{trackingCode}</span>
+                    Mã vận đơn: <span className="font-mono font-semibold text-gray-900">{carrierCode}</span>
                   </p>
+                ) : (
+                  <p className="text-gray-400">Mã vận đơn: đang cập nhật</p>
                 )}
               </div>
             </div>

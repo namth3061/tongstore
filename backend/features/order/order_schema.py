@@ -185,6 +185,7 @@ class OrderTrackingResponse(BaseModel):
     created_at: datetime
     status: OrderStatus
     total: int
+    cod: int = 0  # Tiền thu hộ khi giao (gửi cho ĐVVC = order.total)
     order_stage: str
     order_stage_label: str
     order_stage_note: str | None = None

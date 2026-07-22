@@ -117,6 +117,44 @@ class OrderController(BaseController[OrderService]):
                 superai_sync_error=str(exc)[:500],
             )
 
+    async def admin_sync_superai(self, order_id: str) -> OrderResponse:
+        """
+        Đồng bộ thông tin vận đơn từ SuperAI về đơn hàng: mã vận đơn ĐVVC (carrier_code),
+        nhà vận chuyển, mã ngắn, mã SuperAI. Ưu tiên tra theo superai_code (type=1),
+        fallback theo soc = order.id (type=2) nếu đơn chưa lưu superai_code.
+        """
+        from features.superai.superai_client import get_order_info, SuperAIError
+
+        order = await self._svc.get_order(order_id)
+        if not order:
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Không tìm thấy đơn hàng.")
+
+        code = (getattr(order, "superai_superai_code", None) or "").strip()
+        if code:
+            lookup_code, code_type = code, "1"
+        else:
+            lookup_code, code_type = order.id, "2"
+
+        try:
+            data = await get_order_info(lookup_code, code_type=code_type)
+        except SuperAIError as exc:
+            await self._svc.patch_order_fields(order_id, superai_sync_error=str(exc)[:500])
+            raise HTTPException(status_code=status.HTTP_502_BAD_GATEWAY, detail=str(exc)) from exc
+
+        patch: dict = {"superai_sync_error": None}
+        if data.get("carrier_name"):
+            patch["superai_carrier_name"] = data.get("carrier_name")
+        if data.get("superai_code"):
+            patch["superai_superai_code"] = data.get("superai_code")
+        if data.get("superai_shortcode"):
+            patch["superai_shortcode"] = data.get("superai_shortcode")
+        if data.get("carrier_code"):
+            patch["superai_carrier_tracking"] = data.get("carrier_code")
+
+        await self._svc.patch_order_fields(order_id, **patch)
+        updated = await self._svc.get_order(order_id)
+        return self._map_order(updated)
+
     # ── Customer ───────────────────────────────────────────────────────────────
 
     async def create_order(self, data: OrderCreate, customer_id: str | None = None) -> OrderResponse:
@@ -221,6 +259,7 @@ class OrderController(BaseController[OrderService]):
                     created_at=o.created_at,
                     status=OrderStatus(status_val),
                     total=o.total or 0,
+                    cod=o.total or 0,
                     order_stage=o.order_stage or "ordered",
                     order_stage_label=_stage_label(o.order_stage),
                     order_stage_note=o.order_stage_note,

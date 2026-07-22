@@ -2,7 +2,7 @@
 
 import { useState, useEffect } from 'react';
 import { useParams, useRouter } from 'next/navigation';
-import { ArrowLeft, Loader2, Package, ChevronDown, ChevronUp, Edit2, X } from 'lucide-react';
+import { ArrowLeft, Loader2, Package, ChevronDown, ChevronUp, Edit2, X, RefreshCw } from 'lucide-react';
 import { adminApi } from '@/lib/adminApi';
 
 const STATUS_STEPS = [
@@ -123,6 +123,9 @@ export default function OrderDetailPage() {
   const [stageForm, setStageForm] = useState({ order_stage: 'ordered', order_stage_note: '' });
   const [stageSaving, setStageSaving] = useState(false);
 
+  const [syncing, setSyncing] = useState(false);
+  const [syncMsg, setSyncMsg] = useState('');
+
   useEffect(() => {
     adminApi.getOrder(id)
       .then(data => {
@@ -172,6 +175,21 @@ export default function OrderDetailPage() {
       setError(err.message || 'Cập nhật thất bại.');
     } finally {
       setUpdating(false);
+    }
+  };
+
+  const handleSyncSuperAi = async () => {
+    setSyncing(true);
+    setError('');
+    setSyncMsg('');
+    try {
+      const updated = await adminApi.syncOrderSuperAi(id);
+      setOrder(updated);
+      setSyncMsg('Đã đồng bộ thông tin vận đơn từ SuperAI.');
+    } catch (err) {
+      setError(err.message || 'Đồng bộ SuperAI thất bại.');
+    } finally {
+      setSyncing(false);
     }
   };
 
@@ -289,7 +307,23 @@ export default function OrderDetailPage() {
 
       {(order.superai_superai_code || order.superai_shortcode || order.superai_carrier_tracking || order.superai_sync_error || order.superai_carrier_code) && (
         <div className="bg-white rounded-2xl shadow-sm border border-orange-100 p-5">
-          <h2 className="font-semibold text-gray-900 mb-3">Vận đơn SuperAI</h2>
+          <div className="flex items-center justify-between mb-3 gap-3">
+            <h2 className="font-semibold text-gray-900">Vận đơn SuperAI</h2>
+            <button
+              onClick={handleSyncSuperAi}
+              disabled={syncing}
+              className="flex items-center gap-2 px-3 py-1.5 bg-orange-50 text-orange-600 border border-orange-200 rounded-xl text-xs font-bold hover:bg-orange-100 disabled:opacity-60 transition-colors"
+              title="Lấy mã vận đơn & trạng thái mới nhất từ SuperAI"
+            >
+              <RefreshCw size={14} className={syncing ? 'animate-spin' : ''} />
+              {syncing ? 'Đang đồng bộ…' : 'Đồng bộ SuperAI'}
+            </button>
+          </div>
+          {syncMsg && (
+            <p className="mb-3 text-sm text-green-700 bg-green-50 border border-green-200 rounded-xl px-3 py-2">
+              {syncMsg}
+            </p>
+          )}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-sm">
             {order.superai_carrier_name && (
               <div className="flex justify-between gap-2">

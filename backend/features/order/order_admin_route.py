@@ -130,6 +130,19 @@ async def admin_update_order_stage(
     return await make_ctrl(svc).admin_update_stage(order_id, data)
 
 
+@router.post("/{order_id}/sync-superai", response_model=OrderResponse)
+async def admin_sync_superai(
+    order_id: str,
+    _: CurrentAdmin = Depends(admin_auth_required),
+    svc: OrderService = Depends(order_service),
+):
+    """
+    Đồng bộ thông tin vận đơn từ SuperAI về đơn hàng (mã vận đơn ĐVVC, nhà vận chuyển,
+    mã ngắn, mã SuperAI). Trả về đơn đã cập nhật; 502 nếu SuperAI lỗi.
+    """
+    return await make_ctrl(svc).admin_sync_superai(order_id)
+
+
 @router.patch("/{order_id}/shipping", response_model=OrderResponse)
 async def admin_update_shipping(
     order_id: str,

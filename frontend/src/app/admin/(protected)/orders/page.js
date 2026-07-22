@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useEffect, useCallback } from 'react';
-import { Eye, Trash2, Loader2, ShoppingCart, Plus, Edit2, Package } from 'lucide-react';
+import { Eye, Trash2, Loader2, ShoppingCart, Plus, Edit2, Package, RefreshCw } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { adminApi } from '@/lib/adminApi';
@@ -76,7 +76,20 @@ export default function AdminOrdersPage() {
   const [loading,     setLoading]    = useState(true);
   const [statusFilter, setStatusFilter] = useState('');
   const [updatingId, setUpdatingId] = useState(null);
+  const [syncingId, setSyncingId] = useState(null);
   const [deleteModal, setDeleteModal] = useState({ open: false, order: null });
+
+  const handleSyncSuperAi = async (order) => {
+    setSyncingId(order.id);
+    try {
+      const updated = await adminApi.syncOrderSuperAi(order.id);
+      setOrders(prev => prev.map(o => (o.id === order.id ? { ...o, ...updated } : o)));
+    } catch {
+      // silent to preserve existing UX style
+    } finally {
+      setSyncingId(null);
+    }
+  };
 
   const handleStatusChange = async (order, newStatus) => {
     if (!newStatus || newStatus === order.status) return;
@@ -236,6 +249,13 @@ export default function AdminOrdersPage() {
                           className="p-2 text-gray-400 hover:text-blue-600 hover:bg-blue-50 rounded-lg transition-colors" title="Chi tiết">
                           <Eye size={15} />
                         </Link>
+                        {(order.superai_superai_code || order.superai_carrier_code) && (
+                          <button onClick={() => handleSyncSuperAi(order)}
+                            disabled={syncingId === order.id}
+                            className="p-2 text-gray-400 hover:text-orange-600 hover:bg-orange-50 rounded-lg transition-colors disabled:opacity-50" title="Đồng bộ SuperAI">
+                            <RefreshCw size={15} className={syncingId === order.id ? 'animate-spin' : ''} />
+                          </button>
+                        )}
                         {!UNDELETABLE_STATUSES.has(order.status) && (
                           <button onClick={() => router.push(`/admin/orders/${order.id}/edit`)}
                             className="p-2 text-gray-400 hover:text-indigo-600 hover:bg-indigo-50 rounded-lg transition-colors" title="Sửa đơn">
