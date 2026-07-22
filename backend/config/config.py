@@ -59,6 +59,11 @@ class Settings(BaseSettings):
     superai_pickup_commune: str = ""
     superai_pickup_name: str = ""
     superai_default_weight_grams: int = 200
+    # Webhook nhận cập nhật đơn từ SuperAI (POST về callback URL).
+    # secret: token bí mật gắn vào callback URL (?secret=) để chống gọi giả mạo.
+    # base_url: URL công khai của API này (nếu trống, dùng public_api_base_url → app_base_url).
+    superai_webhook_secret: str = ""
+    superai_webhook_base_url: str = ""
 
     model_config = SettingsConfigDict(
         env_file=".env",

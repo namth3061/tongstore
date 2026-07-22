@@ -8,7 +8,7 @@ import { adminApi } from '@/lib/adminApi';
 import {
   LayoutDashboard, Package, Layers, ShoppingCart, Users,
   LogOut, Menu, X, ChevronRight, ChevronDown, ArrowLeft,
-  UserCog, Warehouse, Settings, Image,
+  UserCog, Warehouse, Settings, Image, Truck,
 } from 'lucide-react';
 
 const NAV_ITEMS = [
@@ -16,6 +16,7 @@ const NAV_ITEMS = [
   { href: '/admin/categories', label: 'Danh mục',     icon: Layers,          exact: false },
   { href: '/admin/products',   label: 'Sản phẩm',     icon: Package,         exact: false },
   { href: '/admin/orders',     label: 'Đơn hàng',     icon: ShoppingCart,    exact: false },
+  { href: '/admin/superai-orders', label: 'Đơn SuperAI', icon: Truck,       exact: false },
   { href: '/admin/customers',  label: 'Khách hàng',   icon: Users,           exact: false },
   { href: '/admin/inventory', label: 'Kho hàng',     icon: Warehouse,       exact: false },
   { href: '/admin/slides',    label: 'Slide Banner', icon: Image,          exact: false },

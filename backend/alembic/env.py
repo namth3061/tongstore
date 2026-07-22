@@ -8,7 +8,7 @@ from sqlalchemy.ext.asyncio import async_engine_from_config
 
 from config import settings  # noqa: F401
 from config.db import Base  # noqa: F401
-from features.models import User, Customer, Category, Product, Order, OrderItem  # noqa: F401
+from features.models import User, Customer, Category, Product, Order, OrderItem, SuperaiOrder  # noqa: F401
 
 # this is the Alembic Config object
 config = context.config

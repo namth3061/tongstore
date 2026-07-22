@@ -23,6 +23,7 @@ from features.unit_model import Unit, ProductUnit
 from features.user_model import User
 from features.stock_adjustment_model import StockAdjustment
 from features.settings.settings_model import Settings
+from features.superai_order_model import SuperaiOrder
 
 __all__ = [
     "Category",
@@ -35,6 +36,7 @@ __all__ = [
     "Settings",
     "Slide",
     "StockAdjustment",
+    "SuperaiOrder",
     "Unit",
     "User",
 ]

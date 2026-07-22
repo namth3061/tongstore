@@ -25,6 +25,8 @@ from features.product.product_media_service import ProductMediaService
 from features.product.product_media_repo import ProductMediaRepo
 from features.settings.settings_service import SettingsService
 from features.settings.settings_repo import SettingsRepo
+from features.superai.superai_order_service import SuperaiOrderService
+from features.superai.superai_order_repo import SuperaiOrderRepo
 
 
 # ── Service factories (FastAPI dependencies) ───────────────────────────────────
@@ -70,3 +72,7 @@ async def product_media_service(db: AsyncSession = Depends(get_db)) -> ProductMe
 
 async def settings_service(db: AsyncSession = Depends(get_db)) -> SettingsService:
     return SettingsService(SettingsRepo(db))
+
+
+async def superai_order_service(db: AsyncSession = Depends(get_db)) -> SuperaiOrderService:
+    return SuperaiOrderService(SuperaiOrderRepo(db))

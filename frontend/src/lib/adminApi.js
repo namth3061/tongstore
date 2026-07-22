@@ -372,6 +372,18 @@ export async function adminSyncOrderSuperAi(id) {
   return adminFetch(`/admin/orders/${id}/sync-superai`, { method: 'POST' });
 }
 
+export async function adminGetSuperAiWebhook() {
+  return adminFetch('/admin/shipping/superai/webhook');
+}
+
+export async function adminRegisterSuperAiWebhook() {
+  return adminFetch('/admin/shipping/superai/webhook', { method: 'POST' });
+}
+
+export async function adminGetSuperAiOrders(params = {}) {
+  return normalizeList(await adminFetch(`/admin/shipping/superai/orders${query(params)}`), 'data');
+}
+
 export async function adminEditOrder(id, data) {
   return adminFetch(`/admin/orders/${id}`, {
     method: 'PUT',
@@ -644,6 +656,9 @@ export const adminApi = {
   createOrder: adminCreateOrder,
   getSuperAiCarriers: adminGetSuperAiCarriers,
   syncOrderSuperAi: adminSyncOrderSuperAi,
+  getSuperAiWebhook: adminGetSuperAiWebhook,
+  registerSuperAiWebhook: adminRegisterSuperAiWebhook,
+  getSuperAiOrders: adminGetSuperAiOrders,
   editOrder: adminEditOrder,
   updateOrderStatus: adminUpdateOrderStatus,
   updateOrderStage: adminUpdateOrderStage,

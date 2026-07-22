@@ -41,6 +41,7 @@ from features.customer.customer_auth_route import router as customer_auth_router
 from features.customer.storefront_me_route import router as storefront_me_router
 from features.order.order_route import router as order_router
 from features.unit.unit_route import router as unit_router
+from features.superai.superai_webhook_route import router as superai_webhook_router
 
 # ── Legacy / backward-compat routes ──────────────────────────────────────────
 from features.slide.slide_legacy_route import router as legacy_slide_router
@@ -74,6 +75,7 @@ api_v1.include_router(customer_auth_router)
 api_v1.include_router(storefront_me_router)
 api_v1.include_router(order_router)
 api_v1.include_router(unit_router)
+api_v1.include_router(superai_webhook_router)
 
 # ── Legacy prefix /api (backward compat) ────────────────────────────────────
 legacy_api = APIRouter(prefix="/api")
