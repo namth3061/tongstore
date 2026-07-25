@@ -23,14 +23,23 @@ def _base_url() -> str:
     return (settings.superai_api_base or "https://api.superai.vn").rstrip("/")
 
 
-def _headers(json_body: bool = True) -> dict[str, str]:
+def _headers(json_body: bool = True, token: str | None = None) -> dict[str, str]:
     h = {"Accept": "application/json"}
     if json_body:
         h["Content-Type"] = "application/json"
-    token = (settings.superai_token or "").strip()
-    if token:
-        h["Token"] = token
+    tok = (token if token is not None else settings.superai_token or "").strip()
+    if tok:
+        h["Token"] = tok
     return h
+
+
+def _webhook_token() -> str:
+    """Access-Token dùng cho endpoint webhook.
+
+    Ưu tiên SUPERAI_WEBHOOK_API_KEY (token có scope webhook); nếu trống thì
+    fallback về SUPERAI_TOKEN.
+    """
+    return (settings.superai_webhook_api_key or settings.superai_token or "").strip()
 
 
 def _parse_envelope(data: Any) -> dict[str, Any]:
@@ -175,13 +184,14 @@ async def register_webhook(webhook_url: str) -> dict[str, Any]:
     POST /v1/platform/webhooks/register — đăng ký Callback URL để SuperAI đẩy
     cập nhật đơn về. Lưu ý: chỉ áp dụng cho đơn phát sinh SAU khi đăng ký.
     """
-    if not (settings.superai_token or "").strip():
-        raise SuperAIError("Chưa cấu hình SUPERAI_TOKEN.")
+    token = _webhook_token()
+    if not token:
+        raise SuperAIError("Chưa cấu hình SUPERAI_WEBHOOK_API_KEY (hoặc SUPERAI_TOKEN).")
     if not (webhook_url or "").strip():
         raise SuperAIError("Thiếu webhook_url.")
     url = f"{_base_url()}/v1/platform/webhooks/register"
     async with httpx.AsyncClient(timeout=30.0) as client:
-        r = await client.post(url, headers=_headers(), json={"webhook_url": webhook_url.strip()})
+        r = await client.post(url, headers=_headers(token=token), json={"webhook_url": webhook_url.strip()})
     if r.status_code >= 400:
         raise SuperAIError(f"HTTP {r.status_code} khi đăng ký webhook: {r.text[:300]}", r.status_code)
     return _parse_envelope(r.json())
@@ -189,11 +199,12 @@ async def register_webhook(webhook_url: str) -> dict[str, Any]:
 
 async def get_webhook_info() -> dict[str, Any]:
     """GET /v1/platform/webhooks/info — xem cấu hình webhook hiện tại."""
-    if not (settings.superai_token or "").strip():
-        raise SuperAIError("Chưa cấu hình SUPERAI_TOKEN.")
+    token = _webhook_token()
+    if not token:
+        raise SuperAIError("Chưa cấu hình SUPERAI_WEBHOOK_API_KEY (hoặc SUPERAI_TOKEN).")
     url = f"{_base_url()}/v1/platform/webhooks/info"
     async with httpx.AsyncClient(timeout=30.0) as client:
-        r = await client.get(url, headers=_headers(json_body=False))
+        r = await client.get(url, headers=_headers(json_body=False, token=token))
     if r.status_code >= 400:
         raise SuperAIError(f"HTTP {r.status_code} khi lấy thông tin webhook.", r.status_code)
     return _parse_envelope(r.json())

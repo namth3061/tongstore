@@ -64,6 +64,10 @@ class Settings(BaseSettings):
     # base_url: URL công khai của API này (nếu trống, dùng public_api_base_url → app_base_url).
     superai_webhook_secret: str = ""
     superai_webhook_base_url: str = ""
+    # API key riêng (Access-Token có scope webhook) dùng cho /webhooks/register|info.
+    # SUPERAI_TOKEN mặc định có scopes:[] nên bị 401 ở endpoint webhook → dùng key này.
+    # Trống thì fallback về superai_token.
+    superai_webhook_api_key: str = ""
 
     model_config = SettingsConfigDict(
         env_file=".env",
