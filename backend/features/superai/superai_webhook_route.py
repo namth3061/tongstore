@@ -48,6 +48,12 @@ async def track_superai_orders(
     return SuperaiTrackListResponse(phone=phone, total=len(orders), orders=orders)
 
 
+@router.get("/webhook")
+async def superai_webhook_verify():
+    """SuperAI ping GET để verify URL khi đăng ký webhook → trả 200."""
+    return JSONResponse({"success": True}, status_code=status.HTTP_200_OK)
+
+
 @router.post("/webhook")
 async def superai_webhook(
     request: Request,
