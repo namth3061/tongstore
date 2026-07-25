@@ -108,17 +108,20 @@ function WebhookPanel() {
   );
 }
 
+const PAGE_SIZE = 30;
+
 export default function SuperAiOrdersPage() {
   const [orders, setOrders] = useState([]);
   const [total, setTotal] = useState(0);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
   const [q, setQ] = useState('');
+  const [page, setPage] = useState(1);
 
   const fetchOrders = useCallback(async () => {
     setLoading(true);
     try {
-      const data = await adminApi.getSuperAiOrders({ search: q || undefined, limit: 100 });
+      const data = await adminApi.getSuperAiOrders({ search: q || undefined, page, limit: PAGE_SIZE });
       const items = data.data ?? [];
       setOrders(items);
       setTotal(data.total ?? items.length);
@@ -127,9 +130,11 @@ export default function SuperAiOrdersPage() {
     } finally {
       setLoading(false);
     }
-  }, [q]);
+  }, [q, page]);
 
   useEffect(() => { fetchOrders(); }, [fetchOrders]);
+
+  const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
 
   return (
     <div className="max-w-9xl mx-auto space-y-5">
@@ -146,7 +151,7 @@ export default function SuperAiOrdersPage() {
       <WebhookPanel />
 
       {/* Search */}
-      <form onSubmit={(e) => { e.preventDefault(); setQ(search); }} className="flex gap-2">
+      <form onSubmit={(e) => { e.preventDefault(); setPage(1); setQ(search); }} className="flex gap-2">
         <div className="relative flex-1 max-w-md">
           <Search size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400" />
           <input value={search} onChange={(e) => setSearch(e.target.value)}
@@ -222,6 +227,37 @@ export default function SuperAiOrdersPage() {
                 ))}
               </tbody>
             </table>
+          </div>
+        )}
+
+        {/* Pagination */}
+        {!loading && totalPages > 1 && (
+          <div className="flex flex-col sm:flex-row items-center justify-between gap-3 px-5 py-4 border-t border-gray-100">
+            <p className="text-xs text-gray-400">Trang {page} / {totalPages} · {total} đơn</p>
+            <div className="flex items-center gap-1.5">
+              <button onClick={() => setPage(p => Math.max(1, p - 1))} disabled={page === 1}
+                className="w-8 h-8 flex items-center justify-center rounded-lg border border-gray-200 text-sm hover:bg-gray-50 disabled:opacity-30 disabled:cursor-not-allowed transition-colors">
+                ‹
+              </button>
+              {Array.from({ length: Math.min(5, totalPages) }, (_, i) => {
+                const pg = page <= 3 ? i + 1 : page + i - 2;
+                if (pg < 1 || pg > totalPages) return null;
+                return (
+                  <button key={pg} onClick={() => setPage(pg)}
+                    className={`w-8 h-8 flex items-center justify-center rounded-lg text-xs font-semibold transition-colors ${
+                      pg === page
+                        ? 'bg-[#00ab56] text-white shadow-sm'
+                        : 'border border-gray-200 text-gray-500 hover:bg-gray-50'
+                    }`}>
+                    {pg}
+                  </button>
+                );
+              })}
+              <button onClick={() => setPage(p => Math.min(totalPages, p + 1))} disabled={page === totalPages}
+                className="w-8 h-8 flex items-center justify-center rounded-lg border border-gray-200 text-sm hover:bg-gray-50 disabled:opacity-30 disabled:cursor-not-allowed transition-colors">
+                ›
+              </button>
+            </div>
           </div>
         )}
       </div>

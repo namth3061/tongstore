@@ -1,5 +1,5 @@
 """Repo cho SuperaiOrder — upsert theo superai_code + list phân trang."""
-from sqlalchemy import func, select
+from sqlalchemy import func, nullslast, select
 
 from core.baserepo import BaseRepo
 from features.models import Order, SuperaiOrder
@@ -48,9 +48,15 @@ class SuperaiOrderRepo(BaseRepo[SuperaiOrder]):
                 | SuperaiOrder.receiver_name.ilike(like)
             )
         total = await self._session.scalar(select(func.count()).select_from(base.subquery()))
+        # Mới nhất trước theo ngày tạo đơn trên SuperAI (sa_created_at), fallback created_at nội bộ.
         rows = (
             await self._session.execute(
-                base.order_by(SuperaiOrder.updated_at.desc()).offset(skip).limit(limit)
+                base.order_by(
+                    nullslast(SuperaiOrder.sa_created_at.desc()),
+                    SuperaiOrder.created_at.desc(),
+                )
+                .offset(skip)
+                .limit(limit)
             )
         ).scalars().all()
         return list(rows), int(total or 0)
