@@ -148,8 +148,6 @@ export default function SuperAiOrdersPage() {
         </div>
       </div>
 
-      <WebhookPanel />
-
       {/* Search */}
       <form onSubmit={(e) => { e.preventDefault(); setPage(1); setQ(search); }} className="flex gap-2">
         <div className="relative flex-1 max-w-md">
@@ -159,6 +157,10 @@ export default function SuperAiOrdersPage() {
             className="w-full pl-10 pr-4 py-2.5 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-[#00ab56]/20 bg-white" />
         </div>
         <button type="submit" className="px-4 py-2.5 bg-[#00ab56] text-white rounded-xl text-sm font-semibold hover:bg-[#009046]">Tìm</button>
+        <button type="button" onClick={fetchOrders} disabled={loading}
+          className="flex items-center gap-1.5 px-4 py-2.5 border border-gray-200 rounded-xl text-sm font-semibold text-gray-600 hover:bg-gray-50 disabled:opacity-50">
+          <RefreshCw size={14} className={loading ? 'animate-spin' : ''} /> Làm mới
+        </button>
       </form>
 
       <div className="bg-white rounded-2xl border border-gray-100 shadow-sm overflow-hidden">
