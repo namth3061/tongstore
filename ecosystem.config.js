@@ -28,9 +28,10 @@ module.exports = {
       name: 'tongstore-celery',
       cwd: './backend',
       script: isWin ? 'cmd.exe' : './.venv/bin/python',
+      // -B: nhúng Celery Beat vào worker (chạy lịch beat_schedule, vd crawl SuperAI mỗi 5').
       args: isWin
-        ? '/c ".\\.venv\\Scripts\\python.exe -m celery -A celery_app.celery_app worker --loglevel=info --pool=solo -Q product_quantity_queue"'
-        : '-m celery -A celery_app.celery_app worker --loglevel=info -Q product_quantity_queue -c 4',
+        ? '/c ".\\.venv\\Scripts\\python.exe -m celery -A celery_app.celery_app worker -B --loglevel=info --pool=solo -Q product_quantity_queue"'
+        : '-m celery -A celery_app.celery_app worker -B --loglevel=info -Q product_quantity_queue -c 4',
       interpreter: 'none',
       autorestart: true,
       watch: false,
