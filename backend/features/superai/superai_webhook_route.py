@@ -60,14 +60,25 @@ async def superai_webhook(
     secret: str | None = None,
     svc: SuperaiOrderService = Depends(superai_order_service),
 ):
+    # Secret bảo vệ chống gọi giả mạo. LƯU Ý: SuperAI giao webhook tới đúng URL đã
+    # đăng ký (kèm ?secret=), nhưng một số trường hợp KHÔNG giữ lại query string khi
+    # POST → nếu chặn cứng "thiếu secret" sẽ mất sạch đơn. Nên:
+    #   - có secret & KHỚP  → nhận.
+    #   - có secret & SAI   → 401 (gọi giả mạo rõ ràng).
+    #   - THIẾU secret      → vẫn nhận, chỉ cảnh báo (khả năng SuperAI bỏ query).
     configured = (settings.superai_webhook_secret or "").strip()
-    if configured and (secret or "").strip() != configured:
+    provided = (secret or "").strip()
+    if configured and provided and provided != configured:
+        logger.warning("SuperAI webhook: secret sai → từ chối (từ %s)", request.client.host if request.client else "?")
         return JSONResponse({"success": False, "message": "invalid secret"},
                             status_code=status.HTTP_401_UNAUTHORIZED)
+    if configured and not provided:
+        logger.warning("SuperAI webhook: request THIẾU ?secret= (SuperAI có thể đã bỏ query) → vẫn xử lý")
 
     try:
         body = await request.json()
     except Exception:
+        logger.warning("SuperAI webhook: body không phải JSON hợp lệ")
         return JSONResponse({"success": False, "message": "invalid json"},
                             status_code=status.HTTP_400_BAD_REQUEST)
 
@@ -80,6 +91,13 @@ async def superai_webhook(
         events = [body]
     else:
         events = []
+
+    logger.info(
+        "SuperAI webhook: nhận %d event (type=%s, code đầu=%s)",
+        len(events),
+        (events[0].get("type") if events and isinstance(events[0], dict) else None),
+        (events[0].get("code") if events and isinstance(events[0], dict) else None),
+    )
 
     processed = 0
     for ev in events:
