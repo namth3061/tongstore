@@ -18,6 +18,7 @@ def _redis_backend_url(redis_url: str) -> str:
 
 include_files = [
     "tasks.product_tasks",
+    "tasks.superai_tasks",
 ]
 
 # RUN COMMAND (Windows):
@@ -45,9 +46,19 @@ celery_app.conf.update(
     # is routed to the same queue consumed by worker (-Q product_quantity_queue).
     task_routes={
         "stock.sync": {"queue": "product_quantity_queue"},
+        "superai.crawl_recent": {"queue": "product_quantity_queue"},
     },
     task_default_queue="product_quantity_queue",
     timezone="UTC",
     enable_utc=True,
+    # Beat: tự kéo đơn SuperAI mỗi 5 phút (đơn tạo trên portal không có webhook).
+    beat_schedule={
+        "superai-crawl-every-5min": {
+            "task": "superai.crawl_recent",
+            "schedule": 300.0,  # giây
+            "kwargs": {"days": 2},
+            "options": {"queue": "product_quantity_queue"},
+        },
+    },
 )
 

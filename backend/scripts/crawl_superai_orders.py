@@ -79,12 +79,18 @@ def _to_payload(o: dict) -> dict:
     return payload
 
 
-async def crawl(begin: str, end: str, max_pages: int | None = None) -> tuple[int, int]:
-    """Quét mọi trang trong khoảng ngày, upsert từng đơn. Trả (đã_quét, đã_upsert)."""
+async def crawl(begin: str, end: str, max_pages: int | None = None, session_factory=None) -> tuple[int, int]:
+    """Quét mọi trang trong khoảng ngày, upsert từng đơn. Trả (đã_quét, đã_upsert).
+
+    session_factory: sessionmaker async tuỳ chọn — cho phép Celery task truyền
+    engine/loop riêng mỗi lần chạy (tránh lỗi 'Future attached to a different loop').
+    Mặc định dùng `async_session` của app.
+    """
+    factory = session_factory or async_session
     seen = 0
     upserted = 0
     async with httpx.AsyncClient(timeout=60.0) as http:
-        async with async_session() as db:
+        async with factory() as db:
             svc = SuperaiOrderService(SuperaiOrderRepo(db))
             page = 1
             last_page = 1
