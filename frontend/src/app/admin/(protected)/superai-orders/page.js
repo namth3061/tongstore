@@ -109,7 +109,6 @@ function WebhookPanel() {
 }
 
 const PAGE_SIZE = 30;
-const AUTO_REFRESH_MS = 30000; // 30s — đơn portal về DB qua crawl mỗi 5'
 
 export default function SuperAiOrdersPage() {
   const [orders, setOrders] = useState([]);
@@ -118,10 +117,9 @@ export default function SuperAiOrdersPage() {
   const [search, setSearch] = useState('');
   const [q, setQ] = useState('');
   const [page, setPage] = useState(1);
-  const [autoRefresh, setAutoRefresh] = useState(false);
 
-  const fetchOrders = useCallback(async ({ silent = false } = {}) => {
-    if (!silent) setLoading(true);
+  const fetchOrders = useCallback(async () => {
+    setLoading(true);
     try {
       const data = await adminApi.getSuperAiOrders({ search: q || undefined, page, limit: PAGE_SIZE });
       const items = data.data ?? [];
@@ -130,18 +128,11 @@ export default function SuperAiOrdersPage() {
     } catch {
       setOrders([]);
     } finally {
-      if (!silent) setLoading(false);
+      setLoading(false);
     }
   }, [q, page]);
 
   useEffect(() => { fetchOrders(); }, [fetchOrders]);
-
-  // Tự động làm mới định kỳ (silent — không hiện spinner toàn bảng).
-  useEffect(() => {
-    if (!autoRefresh) return;
-    const id = setInterval(() => fetchOrders({ silent: true }), AUTO_REFRESH_MS);
-    return () => clearInterval(id);
-  }, [autoRefresh, fetchOrders]);
 
   const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
 
@@ -166,20 +157,6 @@ export default function SuperAiOrdersPage() {
             className="w-full pl-10 pr-4 py-2.5 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-[#00ab56]/20 bg-white" />
         </div>
         <button type="submit" className="px-4 py-2.5 bg-[#00ab56] text-white rounded-xl text-sm font-semibold hover:bg-[#009046]">Tìm</button>
-        <button type="button" onClick={() => fetchOrders()} disabled={loading}
-          className="flex items-center gap-1.5 px-4 py-2.5 border border-gray-200 rounded-xl text-sm font-semibold text-gray-600 hover:bg-gray-50 disabled:opacity-50">
-          <RefreshCw size={14} className={loading ? 'animate-spin' : ''} /> Làm mới
-        </button>
-        <button type="button" onClick={() => setAutoRefresh(v => !v)}
-          title={`Tự làm mới mỗi ${AUTO_REFRESH_MS / 1000}s`}
-          className={`flex items-center gap-1.5 px-4 py-2.5 rounded-xl text-sm font-semibold border transition-colors ${
-            autoRefresh
-              ? 'bg-[#00ab56] text-white border-[#00ab56] hover:bg-[#009046]'
-              : 'border-gray-200 text-gray-600 hover:bg-gray-50'
-          }`}>
-          <RefreshCw size={14} className={autoRefresh ? 'animate-spin' : ''} />
-          Tự làm mới: {autoRefresh ? 'Bật' : 'Tắt'}
-        </button>
       </form>
 
       <div className="bg-white rounded-2xl border border-gray-100 shadow-sm overflow-hidden">
