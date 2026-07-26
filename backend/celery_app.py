@@ -51,12 +51,21 @@ celery_app.conf.update(
     task_default_queue="product_quantity_queue",
     timezone="UTC",
     enable_utc=True,
-    # Beat: tự kéo đơn SuperAI mỗi 5 phút (đơn tạo trên portal không có webhook).
+    # Beat: kéo đơn SuperAI (đơn tạo trên portal không có webhook).
     beat_schedule={
+        # Đơn MỚI: quét 2 ngày gần nhất, mỗi 5 phút.
         "superai-crawl-every-5min": {
             "task": "superai.crawl_recent",
             "schedule": 300.0,  # giây
             "kwargs": {"days": 2},
+            "options": {"queue": "product_quantity_queue"},
+        },
+        # REFRESH trạng thái đơn CŨ: quét 30 ngày (theo ngày tạo), mỗi 30 phút.
+        # API chỉ lọc theo ngày-tạo nên phải quét lại cửa sổ rộng để cập nhật trạng thái.
+        "superai-refresh-30d-every-30min": {
+            "task": "superai.crawl_recent",
+            "schedule": 1800.0,  # giây
+            "kwargs": {"days": 30},
             "options": {"queue": "product_quantity_queue"},
         },
     },
