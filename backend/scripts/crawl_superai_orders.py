@@ -79,16 +79,21 @@ def _to_payload(o: dict) -> dict:
     return payload
 
 
-async def crawl(begin: str, end: str, max_pages: int | None = None, session_factory=None) -> tuple[int, int]:
-    """Quét mọi trang trong khoảng ngày, upsert từng đơn. Trả (đã_quét, đã_upsert).
+async def crawl(begin: str, end: str, max_pages: int | None = None, session_factory=None) -> tuple[int, int, int]:
+    """Quét mọi trang trong khoảng ngày, upsert từng đơn. Trả (đã_quét, đã_upsert, đã_xoá).
 
     session_factory: sessionmaker async tuỳ chọn — cho phép Celery task truyền
     engine/loop riêng mỗi lần chạy (tránh lỗi 'Future attached to a different loop').
     Mặc định dùng `async_session` của app.
+
+    Đối soát xoá: sau khi crawl TRỌN cửa sổ (không giới hạn --max-pages), đơn nào
+    trong DB (tạo trong cửa sổ) mà SuperAI không còn trả về → hard-delete.
     """
     factory = session_factory or async_session
     seen = 0
     upserted = 0
+    deleted = 0
+    present_codes: set[str] = set()
     async with httpx.AsyncClient(timeout=60.0) as http:
         async with factory() as db:
             svc = SuperaiOrderService(SuperaiOrderRepo(db))
@@ -107,6 +112,9 @@ async def crawl(begin: str, end: str, max_pages: int | None = None, session_fact
                     if not isinstance(o, dict):
                         continue
                     seen += 1
+                    code = o.get("code")
+                    if code:
+                        present_codes.add(str(code))
                     try:
                         row = await svc.ingest_webhook(_to_payload(o))
                         if row is not None:
@@ -118,7 +126,14 @@ async def crawl(begin: str, end: str, max_pages: int | None = None, session_fact
                 if page >= last_page or (max_pages and page >= max_pages):
                     break
                 page += 1
-    return seen, upserted
+
+            # Đối soát xoá — chỉ khi crawl trọn cửa sổ (không --max-pages) & có dữ liệu.
+            if max_pages is None and present_codes:
+                deleted = await svc.reconcile_deleted(begin, end, present_codes)
+                if deleted:
+                    await db.commit()
+                    logger.info("Đối soát: xoá %s đơn không còn trên SuperAI (cửa sổ %s → %s)", deleted, begin, end)
+    return seen, upserted, deleted
 
 
 def _default_range() -> tuple[str, str]:
@@ -135,11 +150,11 @@ def main() -> None:
     args = ap.parse_args()
 
     try:
-        seen, upserted = asyncio.run(crawl(args.begin, args.end, args.max_pages))
+        seen, upserted, deleted = asyncio.run(crawl(args.begin, args.end, args.max_pages))
     except MySupershipError as exc:
         logger.error("Cổng SuperAI lỗi: %s", exc)
         raise SystemExit(1)
-    logger.info("XONG. Quét %s đơn · upsert %s.", seen, upserted)
+    logger.info("XONG. Quét %s đơn · upsert %s · xoá %s.", seen, upserted, deleted)
 
 
 if __name__ == "__main__":

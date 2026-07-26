@@ -20,7 +20,7 @@ from scripts.crawl_superai_orders import crawl
 logger = logging.getLogger(__name__)
 
 
-async def _run(days: int) -> tuple[int, int]:
+async def _run(days: int) -> tuple[int, int, int]:
     # Engine/sessionmaker MỚI mỗi lần chạy: asyncpg gắn connection vào event loop,
     # mà mỗi task Celery chạy asyncio.run() với loop riêng → phải tránh dùng lại
     # engine global (sẽ lỗi 'Future attached to a different loop').
@@ -42,9 +42,9 @@ def crawl_recent(days: int = 2) -> dict:
     + cập nhật trạng thái). Upsert theo code nên chạy lặp lại an toàn (idempotent).
     """
     try:
-        seen, upserted = asyncio.run(_run(days))
+        seen, upserted, deleted = asyncio.run(_run(days))
     except Exception:
         logger.exception("SuperAI crawl_recent thất bại")
         raise
-    logger.info("SuperAI crawl_recent: quét=%s upsert=%s (days=%s)", seen, upserted, days)
-    return {"seen": seen, "upserted": upserted, "days": days}
+    logger.info("SuperAI crawl_recent: quét=%s upsert=%s xoá=%s (days=%s)", seen, upserted, deleted, days)
+    return {"seen": seen, "upserted": upserted, "deleted": deleted, "days": days}

@@ -3,6 +3,7 @@ SuperaiOrderService — nhận payload webhook SuperAI, upsert vào superai_orde
 và đồng bộ ngược đơn nội bộ nếu soc trùng orders.id.
 """
 import json
+from datetime import date, timedelta
 
 from config.helper import normalize_vn_phone
 from core.baseservice import BaseService
@@ -96,6 +97,24 @@ class SuperaiOrderService(BaseService[SuperaiOrder]):
         self, skip: int = 0, limit: int = 20, status: str | None = None, search: str | None = None
     ) -> tuple[list[SuperaiOrder], int]:
         return await self._repo.list_paginated(skip=skip, limit=limit, status=status, search=search)
+
+    async def reconcile_deleted(self, begin: str, end: str, present_codes: set[str]) -> int:
+        """
+        Xoá hẳn đơn đã bị xoá trên SuperAI: trong cửa sổ ngày-tạo [begin, end],
+        đơn nào có trong DB mà KHÔNG có trong `present_codes` (mã SuperAI vừa trả
+        về khi crawl) → đã bị xoá bên SuperAI → hard-delete.
+
+        An toàn: caller CHỈ gọi khi crawl chạy trọn cửa sổ; và nếu present_codes
+        rỗng thì return 0 (tránh xoá sạch khi API lỗi trả rỗng).
+        """
+        if not present_codes:
+            return 0
+        end_exclusive = (date.fromisoformat(end) + timedelta(days=1)).isoformat()
+        db_codes = await self._repo.codes_created_between(begin, end_exclusive)
+        stale = db_codes - set(present_codes)
+        if not stale:
+            return 0
+        return await self._repo.hard_delete_by_codes(stale)
 
     @staticmethod
     def extract_items(raw: str | None) -> list[dict]:
