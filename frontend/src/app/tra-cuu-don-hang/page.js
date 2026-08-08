@@ -8,11 +8,21 @@
  */
 import { useState, useCallback } from 'react';
 import Link from 'next/link';
-import { Search, Loader2, PackageSearch, Truck, MapPin, Route, ExternalLink, Phone } from 'lucide-react';
+import { Search, Loader2, PackageSearch, Truck, MapPin, Route, ExternalLink, Phone, CalendarClock } from 'lucide-react';
 import { formatVND } from '@/lib/formatters';
+
+/** 'YYYY-MM-DD' → 'DD/MM' (không lệ thuộc timezone). Trả '' nếu không hợp lệ. */
+function formatDayMonth(iso) {
+  if (!iso) return '';
+  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(iso);
+  return m ? `${m[3]}/${m[2]}` : '';
+}
 
 function OrderCard({ order }) {
   const carrierCode = order.carrier_code || null; // mã vận đơn ĐVVC (spx/jt/vtps…)
+  const etaFrom = formatDayMonth(order.est_delivery_from);
+  const etaTo = formatDayMonth(order.est_delivery_to);
+  const etaText = etaFrom && etaTo ? (etaFrom === etaTo ? etaFrom : `${etaFrom} – ${etaTo}`) : '';
 
   return (
     <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-5 space-y-4">
@@ -60,6 +70,13 @@ function OrderCard({ order }) {
           <span className="inline-flex px-3 py-1 rounded-full text-sm font-semibold bg-cyan-50 text-cyan-700">
             {order.status_name || 'Đang cập nhật'}
           </span>
+          {etaText && (
+            <p className="flex items-center gap-1.5 text-sm mt-2">
+              <CalendarClock size={15} className="text-[#00ab56] shrink-0" />
+              <span className="text-gray-600">Dự kiến giao:</span>
+              <span className="font-semibold text-[#00ab56]">{etaText}</span>
+            </p>
+          )}
           <div className="text-sm text-gray-600 mt-1.5">
             {order.carrier_name && <p>Đơn vị vận chuyển: {order.carrier_name}</p>}
             {carrierCode ? (

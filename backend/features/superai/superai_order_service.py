@@ -3,7 +3,7 @@ SuperaiOrderService — nhận payload webhook SuperAI, upsert vào superai_orde
 và đồng bộ ngược đơn nội bộ nếu soc trùng orders.id.
 """
 import json
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 
 from config.helper import normalize_vn_phone
 from core.baseservice import BaseService
@@ -137,6 +137,49 @@ class SuperaiOrderService(BaseService[SuperaiOrder]):
                 "quantity": _to_int(p.get("quantity")) or 1,
             })
         return items
+
+    # Cửa sổ ước lượng thời gian giao (ngày lịch, tính từ mốc lấy hàng/tạo đơn).
+    # SuperAI không trả ETA → hiển thị dạng khoảng cho trung thực. Chỉnh ở đây nếu đổi SLA.
+    _ETA_MIN_DAYS = 2
+    _ETA_MAX_DAYS = 4
+    # Đơn đã kết thúc (đã giao / huỷ / trả) → không hiển thị dự kiến giao nữa.
+    _ETA_TERMINAL_KEYWORDS = ("toàn bộ", "đối soát", "hủy", "huỷ", "trả", "không giao")
+
+    @staticmethod
+    def _parse_date(s) -> date | None:
+        """Lấy phần ngày từ chuỗi 'YYYY-MM-DD ...' hoặc ISO. Trả None nếu không hợp lệ."""
+        if not s:
+            return None
+        try:
+            return datetime.strptime(str(s).strip()[:10], "%Y-%m-%d").date()
+        except (ValueError, TypeError):
+            return None
+
+    @classmethod
+    def estimate_delivery(cls, raw: str | None, status_name: str | None) -> dict:
+        """Ước lượng ngày dự kiến giao (SuperAI không cung cấp ETA).
+
+        Mốc = picked_at (đã lấy hàng) hoặc created_at; dự kiến = mốc + [MIN, MAX] ngày.
+        Trả {} khi đơn đã kết thúc, thiếu dữ liệu ngày, hoặc payload lỗi."""
+        if status_name:
+            low = status_name.lower()
+            if any(k in low for k in cls._ETA_TERMINAL_KEYWORDS):
+                return {}
+        if not raw:
+            return {}
+        try:
+            data = json.loads(raw)
+        except (ValueError, TypeError):
+            return {}
+        if not isinstance(data, dict):
+            return {}
+        base = cls._parse_date(data.get("picked_at")) or cls._parse_date(data.get("created_at"))
+        if not base:
+            return {}
+        return {
+            "est_delivery_from": (base + timedelta(days=cls._ETA_MIN_DAYS)).isoformat(),
+            "est_delivery_to": (base + timedelta(days=cls._ETA_MAX_DAYS)).isoformat(),
+        }
 
     @staticmethod
     def extract_tracking(raw: str | None) -> dict:

@@ -52,6 +52,8 @@ class SuperaiTrackOrder(BaseModel):
     status_name: str | None = None
     carrier_status_name: str | None = None  # trạng thái chi tiết của ĐVVC (theo dõi hành trình)
     link_tracking: str | None = None        # link tra cứu hành trình trên trang ĐVVC
+    est_delivery_from: str | None = None     # ngày dự kiến giao (ước lượng) — sớm nhất, YYYY-MM-DD
+    est_delivery_to: str | None = None       # ngày dự kiến giao (ước lượng) — muộn nhất, YYYY-MM-DD
     amount: int = 0                    # tiền thu hộ (COD)
     receiver_name: str | None = None
     receiver_phone: str | None = None

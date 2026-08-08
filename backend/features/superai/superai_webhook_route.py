@@ -32,6 +32,7 @@ async def track_superai_orders(
     orders = []
     for r in rows:
         tracking = svc.extract_tracking(r.raw)
+        eta = svc.estimate_delivery(r.raw, r.status_name)
         orders.append(
             SuperaiTrackOrder(
                 superai_code=r.superai_code,
@@ -42,6 +43,8 @@ async def track_superai_orders(
                 status_name=r.status_name,
                 carrier_status_name=tracking.get("carrier_status_name"),
                 link_tracking=tracking.get("link_tracking"),
+                est_delivery_from=eta.get("est_delivery_from"),
+                est_delivery_to=eta.get("est_delivery_to"),
                 amount=r.amount or 0,
                 receiver_name=r.receiver_name,
                 receiver_phone=r.receiver_phone,
