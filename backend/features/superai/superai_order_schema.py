@@ -50,9 +50,12 @@ class SuperaiTrackOrder(BaseModel):
     carrier_name: str | None = None
     status: str | None = None
     status_name: str | None = None
+    carrier_status_name: str | None = None  # trạng thái chi tiết của ĐVVC (theo dõi hành trình)
+    link_tracking: str | None = None        # link tra cứu hành trình trên trang ĐVVC
     amount: int = 0                    # tiền thu hộ (COD)
     receiver_name: str | None = None
     receiver_phone: str | None = None
+    receiver_address: str | None = None  # giao đến đâu (địa chỉ người nhận)
     items: list[SuperaiTrackItem] = []
     updated_at: str | None = None
 

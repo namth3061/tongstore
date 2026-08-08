@@ -8,7 +8,7 @@
  */
 import { useState, useCallback } from 'react';
 import Link from 'next/link';
-import { Search, Loader2, PackageSearch, Truck } from 'lucide-react';
+import { Search, Loader2, PackageSearch, Truck, MapPin, Route, ExternalLink, Phone } from 'lucide-react';
 import { formatVND } from '@/lib/formatters';
 
 function OrderCard({ order }) {
@@ -41,6 +41,17 @@ function OrderCard({ order }) {
         </ul>
       )}
 
+      {/* Giao đến đâu (địa chỉ người nhận) */}
+      {order.receiver_address && (
+        <div className="flex items-start gap-3">
+          <MapPin size={18} className="text-gray-400 mt-0.5 shrink-0" />
+          <div className="flex-1">
+            <p className="text-xs font-semibold text-gray-500 uppercase mb-1">Giao đến</p>
+            <p className="text-sm text-gray-700">{order.receiver_address}</p>
+          </div>
+        </div>
+      )}
+
       {/* Vận chuyển */}
       <div className="flex items-start gap-3">
         <Truck size={18} className="text-gray-400 mt-0.5 shrink-0" />
@@ -61,6 +72,35 @@ function OrderCard({ order }) {
           </div>
         </div>
       </div>
+
+      {/* Theo dõi hành trình */}
+      {(order.carrier_status_name || order.link_tracking) && (
+        <div className="flex items-start gap-3 border-t border-gray-100 pt-4">
+          <Route size={18} className="text-gray-400 mt-0.5 shrink-0" />
+          <div className="flex-1">
+            <p className="text-xs font-semibold text-gray-500 uppercase mb-1">Theo dõi hành trình</p>
+            {order.carrier_status_name && (
+              <p className="text-sm text-gray-700">{order.carrier_status_name}</p>
+            )}
+            {order.link_tracking && (
+              <>
+                <a
+                  href={order.link_tracking}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1.5 mt-2 px-3 py-1.5 rounded-lg bg-[#00ab56]/10 text-[#00ab56] text-sm font-semibold hover:bg-[#00ab56]/15"
+                >
+                  <ExternalLink size={14} /> Xem hành trình chi tiết
+                </a>
+                <p className="flex items-start gap-1.5 text-xs text-gray-400 mt-2">
+                  <Phone size={13} className="mt-0.5 shrink-0" />
+                  <span>Số điện thoại người giao hàng được hiển thị trên trang hành trình của đơn vị vận chuyển khi đơn đang được giao.</span>
+                </p>
+              </>
+            )}
+          </div>
+        </div>
+      )}
     </div>
   );
 }

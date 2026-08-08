@@ -138,6 +138,25 @@ class SuperaiOrderService(BaseService[SuperaiOrder]):
             })
         return items
 
+    @staticmethod
+    def extract_tracking(raw: str | None) -> dict:
+        """Lấy thông tin theo dõi hành trình từ payload thô: trạng thái chi tiết
+        của ĐVVC + link tra cứu hành trình trên trang ĐVVC (viettelpost/spx/…).
+        SuperAI KHÔNG cung cấp SĐT người giao hàng — số này chỉ hiện trên trang
+        ĐVVC (theo link_tracking)."""
+        if not raw:
+            return {}
+        try:
+            data = json.loads(raw)
+        except (ValueError, TypeError):
+            return {}
+        if not isinstance(data, dict):
+            return {}
+        return {
+            "carrier_status_name": _s(data.get("carrier_status_name")),
+            "link_tracking": _s(data.get("link_tracking")),
+        }
+
     async def track_by_phone(self, phone: str) -> list[SuperaiOrder]:
         """Tra cứu công khai theo SĐT người nhận — chỉ đơn SuperAI."""
         normalized = normalize_vn_phone(phone)

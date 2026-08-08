@@ -29,22 +29,27 @@ async def track_superai_orders(
 ):
     """Công khai: tra cứu đơn SuperAI bằng SĐT — trạng thái + mã vận đơn ĐVVC + thu COD."""
     rows = await svc.track_by_phone(phone)
-    orders = [
-        SuperaiTrackOrder(
-            superai_code=r.superai_code,
-            shortcode=r.shortcode,
-            carrier_code=r.carrier_code,
-            carrier_name=r.carrier_name,
-            status=r.status,
-            status_name=r.status_name,
-            amount=r.amount or 0,
-            receiver_name=r.receiver_name,
-            receiver_phone=r.receiver_phone,
-            items=[SuperaiTrackItem(**it) for it in svc.extract_items(r.raw)],
-            updated_at=r.sa_updated_at or (r.updated_at.isoformat() if r.updated_at else None),
+    orders = []
+    for r in rows:
+        tracking = svc.extract_tracking(r.raw)
+        orders.append(
+            SuperaiTrackOrder(
+                superai_code=r.superai_code,
+                shortcode=r.shortcode,
+                carrier_code=r.carrier_code,
+                carrier_name=r.carrier_name,
+                status=r.status,
+                status_name=r.status_name,
+                carrier_status_name=tracking.get("carrier_status_name"),
+                link_tracking=tracking.get("link_tracking"),
+                amount=r.amount or 0,
+                receiver_name=r.receiver_name,
+                receiver_phone=r.receiver_phone,
+                receiver_address=r.receiver_address,
+                items=[SuperaiTrackItem(**it) for it in svc.extract_items(r.raw)],
+                updated_at=r.sa_updated_at or (r.updated_at.isoformat() if r.updated_at else None),
+            )
         )
-        for r in rows
-    ]
     return SuperaiTrackListResponse(phone=phone, total=len(orders), orders=orders)
 
 
