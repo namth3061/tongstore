@@ -118,24 +118,42 @@ class SuperaiOrderService(BaseService[SuperaiOrder]):
 
     @staticmethod
     def extract_items(raw: str | None) -> list[dict]:
-        """Lấy danh sách sản phẩm từ payload thô (nếu webhook có gửi `products`)."""
+        """Lấy danh sách sản phẩm từ payload thô.
+
+        Ưu tiên mảng `products` (đơn tạo qua Platform API kèm số lượng). Nếu
+        rỗng thì tách từ chuỗi `product` của cổng SuperAI — chuỗi này gộp nhiều
+        sản phẩm bằng ' + ', mỗi phần gồm mã SKU + tên (phân tách bằng tab/':'/
+        khoảng trắng). Chuỗi không kèm số lượng → mặc định 1.
+        """
         if not raw:
             return []
         try:
             data = json.loads(raw)
         except (ValueError, TypeError):
             return []
-        products = data.get("products") if isinstance(data, dict) else None
-        if not isinstance(products, list):
+        if not isinstance(data, dict):
+            return []
+        products = data.get("products")
+        if isinstance(products, list) and products:
+            items = []
+            for p in products:
+                if not isinstance(p, dict):
+                    continue
+                items.append({
+                    "name": _s(p.get("name")) or "Sản phẩm",
+                    "quantity": _to_int(p.get("quantity")) or 1,
+                })
+            if items:
+                return items
+        # Fallback: chuỗi `product` dạng "SKU<tab>Tên + SKU<tab>Tên".
+        text = _s(data.get("product"))
+        if not text:
             return []
         items = []
-        for p in products:
-            if not isinstance(p, dict):
-                continue
-            items.append({
-                "name": _s(p.get("name")) or "Sản phẩm",
-                "quantity": _to_int(p.get("quantity")) or 1,
-            })
+        for part in text.split(" + "):
+            name = " ".join(part.split())  # gộp tab/khoảng trắng thừa
+            if name:
+                items.append({"name": name, "quantity": 1})
         return items
 
     # Cửa sổ ước lượng thời gian giao (ngày lịch, tính từ mốc lấy hàng/tạo đơn).

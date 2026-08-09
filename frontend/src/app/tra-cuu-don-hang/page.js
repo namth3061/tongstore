@@ -44,8 +44,10 @@ function OrderCard({ order }) {
         <ul className="text-sm text-gray-700 space-y-1 border-y border-gray-100 py-3">
           {order.items.map((it, i) => (
             <li key={i} className="flex justify-between gap-3">
-              <span className="truncate">{it.name || 'Sản phẩm'}</span>
-              <span className="text-gray-400 whitespace-nowrap">× {it.quantity}</span>
+              <span className="flex-1">{it.name || 'Sản phẩm'}</span>
+              {it.quantity > 1 && (
+                <span className="text-gray-400 whitespace-nowrap">× {it.quantity}</span>
+              )}
             </li>
           ))}
         </ul>
