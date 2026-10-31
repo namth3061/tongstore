@@ -42,6 +42,12 @@ class Settings(BaseSettings):
     # APP_BASE_URL=http://tongsport.com (nginx must serve /uploads from this API).
     public_api_base_url: str = ""
 
+    # Media upload (presigned PUT → /api/v1/uploads/direct/*). nginx client_max_body_size
+    # on that location must be >= upload_max_video_mb.
+    upload_max_image_mb: int = 20
+    upload_max_video_mb: int = 300
+    upload_presign_ttl_seconds: int = 900
+
     # Telegram notifications
     telegram_enabled: bool = False
     telegram_bot_token: str = ""

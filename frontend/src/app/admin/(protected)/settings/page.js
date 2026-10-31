@@ -19,6 +19,12 @@ const GROUPS = [
       { key: 'logo_url',             label: 'Logo URL',                placeholder: 'https://…',              type: 'text' },
       { key: 'favicon_url',          label: 'Favicon URL',             placeholder: 'https://…/favicon.ico', type: 'text' },
       { key: 'footer_text',          label: 'Nội dung chân trang',    placeholder: '© 2024 TongStore…',    type: 'textarea' },
+      {
+        key: 'cart_enabled',
+        label: 'Hiển thị giỏ hàng',
+        description: 'Khi tắt: ẩn icon giỏ hàng, nút "Thêm vào giỏ", "Mua ngay" và chặn trang thanh toán trên website.',
+        type: 'toggle',
+      },
     ],
   },
   {
@@ -107,6 +113,51 @@ function buildInitialValues(groups) {
 
 const UPLOADABLE_SETTING_KEYS = new Set(['logo_url', 'favicon_url', 'og_image', 'about_image_url']);
 
+/** Toggle lưu dạng chuỗi "true"/"false"; chưa có giá trị = bật. */
+const isToggleOn = (value) => value !== 'false';
+
+function settingValueForSave(field, value) {
+  if (field.type === 'toggle') return isToggleOn(value) ? 'true' : 'false';
+  return value ?? '';
+}
+
+/* ── Toggle row (lưu ngay khi bấm) ─────────────────────────────────────── */
+function ToggleRow({ field, value, onToggle, saving = false }) {
+  const on = isToggleOn(value);
+  return (
+    <div className="flex items-start justify-between gap-4 p-4 rounded-xl border border-gray-200 bg-gray-50">
+      <div>
+        <p className="text-sm font-semibold text-gray-700">
+          {field.label}
+          <span className="text-gray-400 font-normal ml-1 text-xs">{field.key}</span>
+        </p>
+        {field.description && <p className="text-xs text-gray-500 mt-1">{field.description}</p>}
+        <p className={`text-xs font-semibold mt-1.5 ${on ? 'text-[#00ab56]' : 'text-red-500'}`}>
+          {on ? 'Đang bật' : 'Đang tắt'}
+          {saving && <Loader2 size={11} className="inline ml-1.5 animate-spin" />}
+        </p>
+      </div>
+      <button
+        type="button"
+        role="switch"
+        aria-checked={on}
+        aria-label={field.label}
+        disabled={saving}
+        onClick={() => onToggle(field, !on)}
+        className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors disabled:opacity-60 ${
+          on ? 'bg-[#00ab56]' : 'bg-gray-300'
+        }`}
+      >
+        <span
+          className={`inline-block h-5 w-5 rounded-full bg-white shadow transition-transform ${
+            on ? 'translate-x-5' : 'translate-x-0.5'
+          }`}
+        />
+      </button>
+    </div>
+  );
+}
+
 /* ── Single setting row ─────────────────────────────────────────────────── */
 function SettingRow({ field, value, onChange, onUpload, uploading = false }) {
   const shared = {
@@ -157,7 +208,7 @@ function SettingRow({ field, value, onChange, onUpload, uploading = false }) {
 }
 
 /* ── Group tab ──────────────────────────────────────────────────────────── */
-function GroupTab({ group, values, onChange, onUpload, uploadingByKey, onSave, saving, saved, saveLocked }) {
+function GroupTab({ group, values, onChange, onUpload, uploadingByKey, onToggle, togglingKey, onSave, saving, saved, saveLocked }) {
   return (
     <div className="space-y-5">
       <div className="flex items-center justify-between">
@@ -183,7 +234,15 @@ function GroupTab({ group, values, onChange, onUpload, uploadingByKey, onSave, s
       </div>
 
       <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-6 space-y-5">
-        {group.fields.map(field => (
+        {group.fields.map(field => field.type === 'toggle' ? (
+          <ToggleRow
+            key={field.key}
+            field={field}
+            value={values[field.key] ?? ''}
+            onToggle={onToggle}
+            saving={togglingKey === field.key}
+          />
+        ) : (
           <SettingRow
             key={field.key}
             field={field}
@@ -208,6 +267,7 @@ export default function AdminSettingsPage() {
   const [loading,     setLoading]       = useState(true);
   const [fetchError,  setFetchError]    = useState('');
   const [uploadingByKey, setUploadingByKey] = useState({});
+  const [togglingKey, setTogglingKey] = useState(null);
 
   /** Đang lưu (bất kỳ thao tác nào) — khóa nút Lưu tất cả */
   const anySaveInProgress = savingGroup !== null;
@@ -272,6 +332,28 @@ export default function AdminSettingsPage() {
     }
   }, [activeGroup]);
 
+  /* Toggle: lưu ngay một key, hoàn tác nếu lỗi */
+  const handleToggle = useCallback(async (field, nextOn) => {
+    const groupKey = GROUPS.find(g => g.fields.includes(field))?.key ?? 'general';
+    const prevValue = allSettings[field.key];
+    const nextValue = nextOn ? 'true' : 'false';
+    setAllSettings(prev => ({ ...prev, [field.key]: nextValue }));
+    setTogglingKey(field.key);
+    try {
+      await adminApi.upsertSetting(field.key, {
+        value: nextValue,
+        description: field.label,
+        group: groupKey,
+        is_active: true,
+      });
+    } catch (err) {
+      setAllSettings(prev => ({ ...prev, [field.key]: prevValue }));
+      alert(err.message || 'Lưu thất bại.');
+    } finally {
+      setTogglingKey(null);
+    }
+  }, [allSettings]);
+
   /* Save a group: upsert each key */
   const handleSave = async (group) => {
     setSavingGroup(group.key);
@@ -281,7 +363,7 @@ export default function AdminSettingsPage() {
       await Promise.all(
         group.fields.map(f =>
           adminApi.upsertSetting(f.key, {
-            value: allSettings[f.key] ?? '',
+            value: settingValueForSave(f, allSettings[f.key]),
             description: f.label,
             group: group.key,
             is_active: true,
@@ -309,7 +391,7 @@ export default function AdminSettingsPage() {
         for (const f of group.fields) {
           ops.push(
             adminApi.upsertSetting(f.key, {
-              value: allSettings[f.key] ?? '',
+              value: settingValueForSave(f, allSettings[f.key]),
               description: f.label,
               group: group.key,
               is_active: true,
@@ -403,6 +485,8 @@ export default function AdminSettingsPage() {
           onChange={handleChange}
           onUpload={handleUpload}
           uploadingByKey={uploadingByKey}
+          onToggle={handleToggle}
+          togglingKey={togglingKey}
           onSave={() => handleSave(currentGroup)}
           saving={savingGroup === currentGroup.key}
           saved={savedGroup === currentGroup.key}

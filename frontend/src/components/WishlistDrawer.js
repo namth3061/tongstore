@@ -2,7 +2,7 @@ import { X, Heart, ShoppingBag, Trash2 } from 'lucide-react';
 import { formatVND } from '@/lib/formatters';
 import { needsVariantPick } from '@/lib/constants';
 
-export default function WishlistDrawer({ isOpen, wishlist, onClose, onToggleWishlist, onCardClick, onAddToCart }) {
+export default function WishlistDrawer({ isOpen, wishlist, onClose, onToggleWishlist, onCardClick, onAddToCart, cartEnabled = true }) {
   return (
     <>
       <div className={`fixed inset-0 bg-black/50 backdrop-blur-sm z-[65] transition-opacity duration-300 ${isOpen?'opacity-100 visible':'opacity-0 invisible pointer-events-none'}`} onClick={onClose}/>
@@ -28,6 +28,7 @@ export default function WishlistDrawer({ isOpen, wishlist, onClose, onToggleWish
                   <button onClick={(e)=>{e.stopPropagation();onToggleWishlist(item);}} className="text-red-400 hover:text-red-600"><Trash2 size={16}/></button>
                 </div>
                 <p className="text-[#00ab56] text-sm font-bold mt-1">{formatVND(item.price)}</p>
+                {cartEnabled && (
                 <button onClick={(e)=>{
                   e.stopPropagation();
                   if (needsVariantPick(item)) {
@@ -40,6 +41,7 @@ export default function WishlistDrawer({ isOpen, wishlist, onClose, onToggleWish
                   className="w-full mt-2 py-2 bg-[#f5f5fa] text-[#00ab56] rounded-lg text-sm font-semibold flex items-center justify-center gap-2 hover:bg-[#00ab56] hover:text-white transition-colors">
                   <ShoppingBag size={14}/> {needsVariantPick(item) ? 'Thêm Giỏ Hàng' : 'Thêm vào giỏ'}
                 </button>
+                )}
               </div>
             </div>
           ))}

@@ -303,28 +303,93 @@ export async function adminDeleteProductMedia(productId, mediaId) {
   return adminFetch(`/admin/products/${productId}/media/${mediaId}`, { method: 'DELETE' });
 }
 
-export async function adminUploadProductMedia(files) {
-  const formData = new FormData();
-  files.forEach((file) => formData.append('files', file));
-  const payload = await adminFetch('/admin/uploads/media', {
-    method: 'POST',
-    body: formData,
+const UPLOAD_CONCURRENCY = 3;
+
+/**
+ * Where the browser PUTs: explicit NEXT_PUBLIC_UPLOAD_BASE_URL wins; on a real domain use the
+ * same-origin path (nginx routes /api/v1/uploads/direct/ → FastAPI, avoids http/https mixed
+ * content); on localhost dev use the absolute FastAPI URL from the backend.
+ */
+function resolveUploadUrl(target) {
+  const base = (process.env.NEXT_PUBLIC_UPLOAD_BASE_URL || '').replace(/\/+$/, '');
+  if (base && target.upload_path) return `${base}${target.upload_path}`;
+  const host = typeof window !== 'undefined' ? window.location.hostname : '';
+  const isLocal = !host || host === 'localhost' || host === '127.0.0.1';
+  if (!isLocal && target.upload_path) return target.upload_path;
+  return target.upload_url;
+}
+
+/** PUT one file's raw bytes to its presigned URL (straight to FastAPI, not via Next proxy). */
+async function putToPresignedUrl(file, target) {
+  const res = await axios({
+    url: resolveUploadUrl(target),
+    method: target.method || 'PUT',
+    headers: target.headers || { 'Content-Type': target.content_type },
+    data: file,
+    maxBodyLength: Infinity,
+    maxContentLength: Infinity,
+    validateStatus: () => true,
   });
-  const uploadedFiles = Array.isArray(payload?.files)
-    ? payload.files
-    : Array.isArray(payload?.data)
-      ? payload.data
-      : [];
+  if (res.status >= 400) {
+    const payload =
+      res.status === 413 && typeof res.data !== 'object'
+        ? { detail: `Tệp "${file.name}" quá lớn, máy chủ từ chối (413).` }
+        : res.data;
+    throw raiseApiError(res.status, payload);
+  }
+  return res.data;
+}
+
+/**
+ * Upload media via presigned URLs: 1 small JSON request to get signed URLs,
+ * then each file is PUT separately (no multipart, no proxy buffering → no 413/OOM).
+ */
+export async function adminUploadProductMedia(files) {
+  const list = Array.from(files || []);
+  if (!list.length) return { files: [], data: [], urls: [], url: '', total: 0 };
+
+  const presign = await adminFetch('/admin/uploads/presign', {
+    method: 'POST',
+    body: JSON.stringify({
+      files: list.map((f) => ({
+        name: f.name || '',
+        content_type: f.type || 'application/octet-stream',
+        size: f.size,
+      })),
+    }),
+  });
+  const targets = Array.isArray(presign?.files) ? presign.files : [];
+  if (targets.length !== list.length) throw new Error('Không lấy được link upload.');
+
+  const uploadedFiles = new Array(list.length);
+  let next = 0;
+  const worker = async () => {
+    while (next < list.length) {
+      const i = next++;
+      const t = targets[i];
+      await putToPresignedUrl(list[i], t);
+      uploadedFiles[i] = {
+        filename: t.filename,
+        original_name: t.original_name,
+        content_type: t.content_type,
+        url: t.url,
+        type: t.type,
+      };
+    }
+  };
+  await Promise.all(
+    Array.from({ length: Math.min(UPLOAD_CONCURRENCY, list.length) }, worker)
+  );
+
   const urls = uploadedFiles.map((item) => item?.url).filter(Boolean);
 
   // Keep legacy keys for admin screens that still read `urls/url/data`.
   return {
-    ...payload,
     files: uploadedFiles,
     data: uploadedFiles,
     urls,
     url: urls[0] || '',
-    total: payload?.total ?? uploadedFiles.length,
+    total: uploadedFiles.length,
   };
 }
 

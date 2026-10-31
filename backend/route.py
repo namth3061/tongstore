@@ -23,6 +23,7 @@ from features.unit.unit_admin_route import router as admin_unit_router
 from features.product.product_admin_route import router as admin_product_router
 from features.product.product_media_admin_route import router as admin_product_media_router
 from features.product.product_upload_admin_route import router as admin_upload_router
+from features.product.product_upload_admin_route import direct_router as upload_direct_router
 from features.product.product_media_route import router as product_media_router
 from features.order.order_admin_route import router as admin_order_router
 from features.dashboard.dashboard_route import router as dashboard_router
@@ -58,6 +59,7 @@ api_v1.include_router(admin_unit_router)
 api_v1.include_router(admin_product_router)
 api_v1.include_router(admin_product_media_router)
 api_v1.include_router(admin_upload_router)
+api_v1.include_router(upload_direct_router)
 api_v1.include_router(admin_order_router)
 api_v1.include_router(dashboard_router)
 api_v1.include_router(admin_inventory_router)

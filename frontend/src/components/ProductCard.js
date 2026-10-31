@@ -2,8 +2,10 @@ import { useState, useRef, useEffect } from 'react';
 import { Heart, Plus } from 'lucide-react';
 import { formatVND } from '@/lib/formatters';
 import { needsVariantPick } from '@/lib/constants';
+import { useStoreContext } from '@/presentation/contexts/StoreShellProvider';
 
 export default function ProductCard({ product, isWishlisted, onCardClick, onAddToCart, onToggleWishlist }) {
+  const { cartEnabled } = useStoreContext();
   const [hovered, setHovered] = useState(false);
   const cardRef = useRef(null);
   const timerRef = useRef(null);
@@ -114,6 +116,7 @@ export default function ProductCard({ product, isWishlisted, onCardClick, onAddT
         )}
 
         {/* Quick Add overlay (desktop) */}
+        {cartEnabled && (
         <div
           className={`absolute inset-x-0 bottom-0 p-2 transition-all duration-300 hidden md:block ${
             hovered ? 'translate-y-0 opacity-100' : 'translate-y-full opacity-0'
@@ -126,6 +129,7 @@ export default function ProductCard({ product, isWishlisted, onCardClick, onAddT
             {pickFirst ? 'Thêm Giỏ Hàng' : 'Thêm vào giỏ'}
           </button>
         </div>
+        )}
       </div>
 
       {/* ── Info ── */}
@@ -145,6 +149,7 @@ export default function ProductCard({ product, isWishlisted, onCardClick, onAddT
           </div>
 
           {/* Quick Add (mobile) */}
+          {cartEnabled && (
           <button
             onClick={handleQuickAdd}
             className="md:hidden w-7 h-7 rounded-full bg-[#00ab56]/10 flex items-center justify-center text-[#00ab56] hover:bg-[#00ab56] hover:text-white transition-colors shrink-0"
@@ -152,6 +157,7 @@ export default function ProductCard({ product, isWishlisted, onCardClick, onAddT
           >
             <Plus size={14} />
           </button>
+          )}
         </div>
       </div>
 

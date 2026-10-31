@@ -22,6 +22,7 @@ export default function StoreShell({
   const mergedHeader = {
     logoUrl: siteSettings.logoUrl,
     storeName: siteSettings.storeName,
+    showCart: siteSettings.cartEnabled !== false,
     ...headerProps,
   };
 

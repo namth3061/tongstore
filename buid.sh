@@ -416,6 +416,21 @@ server {
 #        proxy_read_timeout 300;
 #    }
 
+    # ── Presigned media upload: browser PUTs raw file straight to FastAPI ──
+    # (bypasses Next.js; streamed, not buffered → no 413 / OOM)
+    location /api/v1/uploads/direct/ {
+        proxy_pass               http://backend;
+        client_max_body_size     300m;
+        proxy_request_buffering  off;
+        proxy_http_version       1.1;
+        proxy_set_header         Host       $host;
+        proxy_set_header         X-Real-IP  $remote_addr;
+        proxy_set_header         X-Forwarded-For   $proxy_add_x_forwarded_for;
+        proxy_set_header         X-Forwarded-Proto $scheme;
+        proxy_read_timeout       600;
+        proxy_send_timeout       600;
+    }
+
     # ── Static uploads ─────────────────────────────────────────────────
     location /uploads/ {
         proxy_pass         http://backend;
@@ -481,6 +496,21 @@ server {
         proxy_set_header   X-Forwarded-For   $proxy_add_x_forwarded_for;
         proxy_set_header   X-Forwarded-Proto $scheme;
         proxy_read_timeout 300;
+    }
+
+    # ── Presigned media upload: browser PUTs raw file straight to FastAPI ──
+    # (bypasses Next.js; streamed, not buffered → no 413 / OOM)
+    location /api/v1/uploads/direct/ {
+        proxy_pass               http://backend;
+        client_max_body_size     300m;
+        proxy_request_buffering  off;
+        proxy_http_version       1.1;
+        proxy_set_header         Host       $host;
+        proxy_set_header         X-Real-IP  $remote_addr;
+        proxy_set_header         X-Forwarded-For   $proxy_add_x_forwarded_for;
+        proxy_set_header         X-Forwarded-Proto $scheme;
+        proxy_read_timeout       600;
+        proxy_send_timeout       600;
     }
 
     location /uploads/ {

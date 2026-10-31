@@ -23,6 +23,8 @@ export function buildInitialSiteSettings(generalMap = {}, contactMap = {}) {
     storeTagline: generalMap.store_tagline || 'Giày và túi xách cao cấp.',
     logoUrl: generalMap.logo_url || 'https://img.logoipsum.com/296.svg',
     footerText: generalMap.footer_text || '',
+    // Mặc định bật; chỉ tắt khi admin lưu cart_enabled = "false".
+    cartEnabled: generalMap.cart_enabled !== 'false',
     hotline: contactMap.hotline || '',
     phone: contactMap.phone || '',
     email: contactMap.email || '',

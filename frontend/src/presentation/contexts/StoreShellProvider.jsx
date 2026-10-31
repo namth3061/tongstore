@@ -28,6 +28,7 @@ const DEFAULT_SITE_SETTINGS = {
   storeTagline: 'Giày và túi xách cao cấp.',
   logoUrl: 'https://img.logoipsum.com/296.svg',
   footerText: '',
+  cartEnabled: true,
   hotline: '',
   phone: '',
   email: '',
@@ -145,7 +146,13 @@ export function StoreShellProvider({ children, initialSiteSettings = null }) {
   const cartTotal = cart.reduce((s, i) => s + (i.product.sell_price ?? i.product.price) * i.quantity, 0);
   const cartCount = cart.reduce((s, i) => s + i.quantity, 0);
 
+  const cartEnabled = siteSettings.cartEnabled !== false;
+
   const addToCart = useCallback((product, size = null, unitId = null, maxQty = null, qty = 1) => {
+    if (!cartEnabled) {
+      showToast('Cửa hàng tạm ngưng nhận đơn trực tuyến. Vui lòng liên hệ để đặt hàng.');
+      return;
+    }
     const addQty = Math.min(9999, Math.max(1, Math.floor(Number(qty) || 1)));
     const uid = unitId || product.default_unit_id;
     if (!uid) {
@@ -186,7 +193,7 @@ export function StoreShellProvider({ children, initialSiteSettings = null }) {
     });
     showToast(size ? `Đã thêm ${addQty} × ${product.name} (Size ${size})!` : `Đã thêm ${addQty} × ${product.name}!`);
     setIsCartOpen(true);
-  }, [showToast]);
+  }, [showToast, cartEnabled]);
 
   const updateQuantity = useCallback((id, unitId, delta) => {
     setCart((prev) =>
@@ -238,6 +245,7 @@ export function StoreShellProvider({ children, initialSiteSettings = null }) {
     <StoreContext.Provider value={{
       siteSettings,
       // Cart
+      cartEnabled,
       cart, cartTotal, cartCount, isCartOpen, isSubmitting,
       addToCart, updateQuantity, removeFromCart, clearCart, handleCheckout,
       openCart, closeCart,
@@ -253,7 +261,7 @@ export function StoreShellProvider({ children, initialSiteSettings = null }) {
       {children}
 
       <CartDrawer
-        isOpen={isCartOpen}
+        isOpen={cartEnabled && isCartOpen}
         cart={cart}
         cartTotal={cartTotal}
         onClose={closeCart}
@@ -273,6 +281,7 @@ export function StoreShellProvider({ children, initialSiteSettings = null }) {
           closeWishlist();
         }}
         onAddToCart={addToCart}
+        cartEnabled={cartEnabled}
       />
       <Toast show={toast.show} message={toast.message} />
     </StoreContext.Provider>

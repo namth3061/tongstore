@@ -82,7 +82,7 @@ const STEP = { ADDRESS: 0, CONFIRM: 1 };
 
 export default function CheckoutPage() {
   const router = useRouter();
-  const { cart, cartTotal, cartCount, clearCart } = useStoreContext();
+  const { cart, cartTotal, cartCount, clearCart, cartEnabled } = useStoreContext();
   const { user, isAuthenticated, loading: authLoading } = useAuth();
   const skipEmptyCartRedirectRef = useRef(false);
 
@@ -185,6 +185,11 @@ export default function CheckoutPage() {
       { timeout: 10000, maximumAge: 60000 }
     );
   }, []);
+
+  // ── Giỏ hàng bị admin tắt → không cho vào trang thanh toán
+  useEffect(() => {
+    if (!cartEnabled && !skipEmptyCartRedirectRef.current) router.replace('/');
+  }, [cartEnabled, router]);
 
   // ── Redirect if cart empty (bỏ qua sau khi đặt hàng xong — đang chuyển sang /khach-hang/pending)
   useEffect(() => {

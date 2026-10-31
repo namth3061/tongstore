@@ -13,6 +13,7 @@ export default function Header({
   cartCount = 0,
   wishlistCount = 0,
   onCartClick,
+  showCart = true,
   onWishlistClick,
   logoUrl = 'https://img.logoipsum.com/296.svg',
   storeName = 'TongStore',
@@ -195,6 +196,7 @@ export default function Header({
                   )}
                 </button>
 
+                {showCart && (
                 <button
                   className="relative text-[#00ab56] hover:opacity-80 transition-opacity flex items-center gap-1"
                   onClick={() => onCartClick?.()}
@@ -207,6 +209,7 @@ export default function Header({
                     </span>
                   )}
                 </button>
+                )}
               </div>
 
               <div className="hidden lg:flex items-center gap-1 text-[13px] text-gray-500">

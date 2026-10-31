@@ -42,7 +42,7 @@ export default function ProductDetailPage() {
   const slugOrId  = routeParams?.id;
 
   const {
-    siteSettings,
+    siteSettings, cartEnabled,
     cartCount, wishlistCount,
     addToCart, updateQuantity, removeFromCart, handleCheckout,
     openCart, openWishlist, closeWishlist,
@@ -395,6 +395,7 @@ export default function ProductDetailPage() {
                   {/* Action */}
                   <div className="space-y-4">
                     {/* Primary Add to Cart Button */}
+                    {cartEnabled && (
                     <button
                       type="button"
                       onClick={() => {
@@ -438,9 +439,11 @@ export default function ProductDetailPage() {
                         <span className="text-base">Thêm Vào Giỏ Hàng</span>
                       </div>
                     </button>
+                    )}
 
                     {/* Secondary Action Buttons */}
-                    <div className="grid grid-cols-2 gap-3">
+                    <div className={`grid gap-3 ${cartEnabled ? 'grid-cols-2' : 'grid-cols-1'}`}>
+                      {cartEnabled && (
                       <button 
                         onClick={() => {
                           // Validate variant selection if needed
@@ -465,6 +468,7 @@ export default function ProductDetailPage() {
                           <span className="text-sm">Mua Ngay</span>
                         </div>
                       </button>
+                      )}
 
                       <button className="group relative bg-gradient-to-r from-blue-500 to-blue-600 hover:from-blue-600 hover:to-blue-700 text-white font-semibold py-3.5 px-4 rounded-lg transition-all duration-300 shadow-md hover:shadow-lg hover:-translate-y-0.5 overflow-hidden">
                         <a href={`tel:${String(hotline || phone || '').replace(/\s/g, '')}`} className="block w-full h-full">
