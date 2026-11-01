@@ -2,7 +2,7 @@
 
 import { useState, useEffect } from 'react';
 import { useRouter, useParams } from 'next/navigation';
-import { Heart, Phone, Mail, MapPin, Minus, Plus, ShoppingCart, Zap } from 'lucide-react';
+import { Heart, Phone, Mail, MapPin, Minus, Plus, ShoppingCart, Zap, X, ChevronLeft, ChevronRight, ZoomIn } from 'lucide-react';
 import { formatVND } from '@/lib/formatters';
 
 import ProductCard    from '@/components/ProductCard';
@@ -36,6 +36,79 @@ function looksLikeRichHtml(value) {
   return /<[a-z][\s\S]*>/i.test(s);
 }
 
+function isVideoUrl(url) {
+  return /\.(mp4|webm|mov|m4v|ogg)(\?|#|$)/i.test(String(url || ''));
+}
+
+/** Xem ảnh toàn màn hình: nút/phím ←→, vuốt trên mobile, bấm nền hoặc Esc để đóng. */
+function ImageLightbox({ urls, index, alt, onChange, onClose }) {
+  const [touchX, setTouchX] = useState(null);
+  const count = urls.length;
+  const url = urls[index];
+  const go = (delta) => onChange((index + delta + count) % count);
+
+  return (
+    <div
+      className="fixed inset-0 z-[100] bg-black/90 flex items-center justify-center select-none"
+      role="dialog"
+      aria-modal="true"
+      onClick={onClose}
+      onTouchStart={(e) => setTouchX(e.touches[0].clientX)}
+      onTouchEnd={(e) => {
+        if (touchX == null || count < 2) return;
+        const dx = e.changedTouches[0].clientX - touchX;
+        if (Math.abs(dx) > 50) go(dx < 0 ? 1 : -1);
+        setTouchX(null);
+      }}
+    >
+      <button
+        type="button"
+        onClick={onClose}
+        className="absolute top-4 right-4 p-2 rounded-full bg-white/10 text-white hover:bg-white/20"
+        aria-label="Đóng"
+      >
+        <X size={28}/>
+      </button>
+
+      {count > 1 && (
+        <span className="absolute top-5 left-1/2 -translate-x-1/2 text-white/80 text-sm">
+          {index + 1} / {count}
+        </span>
+      )}
+
+      {count > 1 && (
+        <button
+          type="button"
+          onClick={(e) => { e.stopPropagation(); go(-1); }}
+          className="absolute left-2 md:left-6 p-2 md:p-3 rounded-full bg-white/10 text-white hover:bg-white/20"
+          aria-label="Ảnh trước"
+        >
+          <ChevronLeft size={32}/>
+        </button>
+      )}
+
+      <div className="max-w-[92vw] max-h-[88vh]" onClick={(e) => e.stopPropagation()}>
+        {isVideoUrl(url) ? (
+          <video key={url} src={url} controls autoPlay className="max-w-[92vw] max-h-[88vh]" />
+        ) : (
+          <img key={url} src={url} alt={alt} className="max-w-[92vw] max-h-[88vh] object-contain" />
+        )}
+      </div>
+
+      {count > 1 && (
+        <button
+          type="button"
+          onClick={(e) => { e.stopPropagation(); go(1); }}
+          className="absolute right-2 md:right-6 p-2 md:p-3 rounded-full bg-white/10 text-white hover:bg-white/20"
+          aria-label="Ảnh sau"
+        >
+          <ChevronRight size={32}/>
+        </button>
+      )}
+    </div>
+  );
+}
+
 export default function ProductDetailPage() {
   const router    = useRouter();
   const routeParams = useParams();
@@ -57,6 +130,7 @@ export default function ProductDetailPage() {
   const [selectedUnitId, setSelectedUnitId]  = useState(null);
   const [orderQty, setOrderQty] = useState(1);
   const [activeMediaUrl, setActiveMediaUrl] = useState('');
+  const [lightboxIndex, setLightboxIndex] = useState(-1); // -1 = đóng
 
   useEffect(() => {
     let cancelled = false;
@@ -141,6 +215,30 @@ export default function ProductDetailPage() {
     setOrderQty((q) => Math.min(Math.max(1, q), maxOrderQty));
   }, [maxOrderQty]);
 
+  // Lightbox: Esc đóng, ←/→ chuyển ảnh, khoá cuộn trang khi mở.
+  const lightboxOpen = lightboxIndex >= 0 && galleryUrls.length > 0;
+  const galleryCount = galleryUrls.length;
+  useEffect(() => {
+    if (!lightboxOpen) return undefined;
+    const onKey = (e) => {
+      if (e.key === 'Escape') setLightboxIndex(-1);
+      else if (e.key === 'ArrowRight') setLightboxIndex((i) => (i + 1) % galleryCount);
+      else if (e.key === 'ArrowLeft') setLightboxIndex((i) => (i - 1 + galleryCount) % galleryCount);
+    };
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    window.addEventListener('keydown', onKey);
+    return () => {
+      window.removeEventListener('keydown', onKey);
+      document.body.style.overflow = prevOverflow;
+    };
+  }, [lightboxOpen, galleryCount]);
+
+  const openLightbox = () => {
+    const idx = galleryUrls.indexOf(mainImageUrl);
+    setLightboxIndex(idx >= 0 ? idx : 0);
+  };
+
   const hasContactInfo = Boolean(
     String(hotline || '').trim()
       || String(phone || '').trim()
@@ -178,6 +276,15 @@ export default function ProductDetailPage() {
       }}
     >
       <main className="pt-[140px] md:pt-[150px] lg:pt-[176px] pb-16 max-w-[1600px] mx-auto px-4 sm:px-6">
+        {lightboxOpen && (
+          <ImageLightbox
+            urls={galleryUrls}
+            index={lightboxIndex}
+            alt={displayName}
+            onChange={setLightboxIndex}
+            onClose={() => setLightboxIndex(-1)}
+          />
+        )}
         {/* Breadcrumb */}
         <nav className="flex items-center gap-2 text-sm text-gray-500 mb-6">
           <a href="/" className="hover:text-[#00ab56]">Trang chủ</a><span>/</span>
@@ -192,7 +299,21 @@ export default function ProductDetailPage() {
                 <div className="w-full md:w-5/12 flex flex-col gap-4">
                   <div className="relative aspect-[4/3] rounded-2xl border border-gray-200 overflow-hidden bg-white flex items-center justify-center p-4">
                     {mainImageUrl ? (
-                      <img src={mainImageUrl} alt={displayName} className="w-full h-full object-contain"/>
+                      <button
+                        type="button"
+                        onClick={openLightbox}
+                        className="group w-full h-full cursor-zoom-in"
+                        aria-label="Phóng to ảnh"
+                      >
+                        {isVideoUrl(mainImageUrl) ? (
+                          <video src={mainImageUrl} className="w-full h-full object-contain pointer-events-none" muted playsInline />
+                        ) : (
+                          <img src={mainImageUrl} alt={displayName} className="w-full h-full object-contain"/>
+                        )}
+                        <span className="absolute top-4 right-4 bg-white/80 p-2 rounded-full text-gray-600 opacity-0 group-hover:opacity-100 transition-opacity">
+                          <ZoomIn size={20}/>
+                        </span>
+                      </button>
                     ) : (
                       <div className="w-full h-full flex items-center justify-center text-gray-400 text-sm">
                         Chưa có ảnh sản phẩm
@@ -214,7 +335,11 @@ export default function ProductDetailPage() {
                           mainImageUrl === url ? 'border-[#00ab56]' : 'border-gray-200 hover:border-[#00ab56]'
                         }`}
                       >
-                        <img src={url} alt={`${displayName}-${i + 1}`} className="w-full h-full object-contain"/>
+                        {isVideoUrl(url) ? (
+                          <video src={url} className="w-full h-full object-contain pointer-events-none" muted playsInline preload="metadata" />
+                        ) : (
+                          <img src={url} alt={`${displayName}-${i + 1}`} className="w-full h-full object-contain"/>
+                        )}
                       </button>
                     ))}
                   </div>
