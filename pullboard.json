@@ -15,6 +15,16 @@
     "review": {
       "owns": [],
       "starts": "any time: verifiers check submitted work and own no folders"
+    },
+    "backend": {
+      "owns": [
+        "backend/"
+      ]
+    },
+    "frontend": {
+      "owns": [
+        "frontend/"
+      ]
     }
   },
   "shared": [],
