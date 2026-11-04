@@ -98,7 +98,18 @@ function CategoryAlbum({ category }) {
   const altFor = (photo) => photo.alt_text || category.title;
 
   return (
-    <section aria-label={`Album ảnh ${category.title}`} className="mb-6">
+    <section aria-label={`Album ảnh ${category.title}`} className="mb-6 p-4 rounded-2xl bg-gradient-to-r from-emerald-50/70 via-teal-50/40 to-white border border-emerald-100 shadow-sm">
+      <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+        <div className="flex items-center gap-2">
+          <span className="text-xl">📸</span>
+          <h2 className="text-base sm:text-lg font-bold text-gray-900">
+            Album ảnh danh mục: <span className="text-[#00ab56]">{category.title}</span>
+          </h2>
+        </div>
+        <span className="text-xs font-semibold bg-[#00ab56] text-white px-3 py-1 rounded-full shadow-sm">
+          {count} ảnh bộ sưu tập
+        </span>
+      </div>
       <div className="grid grid-cols-2 md:grid-cols-4 auto-rows-[110px] sm:auto-rows-[140px] lg:auto-rows-[170px] gap-2 sm:gap-3">
         {tiles.map((photo, i) => {
           const hidden = i === ALBUM_MAX_TILES - 1 ? count - ALBUM_MAX_TILES : 0;
@@ -183,7 +194,18 @@ function ProductsContent({
   // Fetch categories once
   useEffect(() => {
     apiClient.getCategories()
-      .then((d) => setCategories(d.categories ?? []))
+      .then((d) => {
+        const list = Array.isArray(d) ? d : (d.categories ?? d.data ?? []);
+        setCategories(
+          list.map((c) => ({
+            ...c,
+            id: String(c.id),
+            slug: c.slug || String(c.id),
+            title: c.name || c.title || c.id,
+            media: c.media || [],
+          }))
+        );
+      })
       .catch(() => {});
   }, []);
 
@@ -231,7 +253,8 @@ function ProductsContent({
 
   const clearFilters = () => router.push('/san-pham');
 
-  const selectedCategory = categories.find((c) => c.id === filters.category);
+  const selectedCategory = categories.find((c) => c.id === filters.category || c.slug === filters.category);
+  const activeCategoryForAlbum = selectedCategory || categories.find((c) => (c.media || []).length > 0) || categories[0];
   const catTitle    = selectedCategory?.title || 'Tất cả sản phẩm';
   const selPriceIdx = PRICE_RANGES.findIndex(
     (r) => r.min === filters.priceMin && r.max === filters.priceMax
@@ -253,7 +276,9 @@ function ProductsContent({
         {hasActive && <span className="text-sm text-gray-500">({total} sản phẩm)</span>}
       </div>
 
-      {selectedCategory && <CategoryAlbum key={selectedCategory.id} category={selectedCategory} />}
+      {activeCategoryForAlbum && (
+        <CategoryAlbum key={activeCategoryForAlbum.id} category={activeCategoryForAlbum} />
+      )}
 
       {/* Active filter chips */}
       {hasActive && (
@@ -298,7 +323,7 @@ function ProductsContent({
             <FilterSection title="Danh mục">
               <RadioItem label="Tất cả" checked={!filters.category} onChange={() => updateFilters({ category: null })} />
               {categories.map((c) => (
-                <RadioItem key={c.id} label={c.title} checked={filters.category === c.id} onChange={() => updateFilters({ category: c.id })} />
+                <RadioItem key={c.id} label={c.title} checked={filters.category === c.id || filters.category === c.slug} onChange={() => updateFilters({ category: c.slug || c.id })} />
               ))}
             </FilterSection>
             <FilterSection title="Khoảng giá">

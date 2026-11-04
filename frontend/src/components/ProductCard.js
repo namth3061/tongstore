@@ -115,6 +115,23 @@ export default function ProductCard({ product, isWishlisted, onCardClick, onAddT
           </div>
         )}
 
+        {/* TikTok video badge directly on image */}
+        {product.tiktok_url && (
+          <a
+            href={product.tiktok_url}
+            target="_blank"
+            rel="noopener noreferrer"
+            onClick={(e) => e.stopPropagation()}
+            className="absolute bottom-2 left-2 z-20 inline-flex items-center gap-1 px-2.5 py-1 bg-black/85 hover:bg-black text-white text-[11px] font-bold rounded-lg shadow-md backdrop-blur-sm transition-transform hover:scale-105 border border-white/20"
+            title="Xem video trên TikTok"
+          >
+            <svg viewBox="0 0 24 24" width="12" height="12" fill="currentColor">
+              <path d="M19.59 6.69a4.83 4.83 0 0 1-3.77-4.25V2h-3.45v13.67a2.89 2.89 0 0 1-5.2 1.74 2.89 2.89 0 0 1 2.31-4.64 2.93 2.93 0 0 1 .88.13V9.4a6.84 6.84 0 0 0-1-.05A6.33 6.33 0 0 0 5 20.1a6.34 6.34 0 0 0 10.86-4.43v-7a8.16 8.16 0 0 0 4.77 1.52v-3.4a4.85 4.85 0 0 1-1-.1z" />
+            </svg>
+            <span>TikTok</span>
+          </a>
+        )}
+
         {/* Quick Add overlay (desktop) */}
         {cartEnabled && (
         <div
@@ -136,6 +153,24 @@ export default function ProductCard({ product, isWishlisted, onCardClick, onAddT
       <div className="p-3 flex flex-col flex-grow">
         <p className="text-[#00ab56] text-[10px] font-bold uppercase tracking-wider mb-1">{product.brand}</p>
         <h3 className="text-sm font-medium text-zinc-900 mb-2 line-clamp-2 leading-snug">{product.name}</h3>
+
+        {/* TikTok Video link */}
+        {product.tiktok_url && (
+          <a
+            href={product.tiktok_url}
+            target="_blank"
+            rel="noopener noreferrer"
+            onClick={(e) => e.stopPropagation()}
+            className="inline-flex items-center gap-1.5 px-2.5 py-1 mb-2 bg-[#000000] hover:bg-gray-800 text-white text-[11px] font-semibold rounded-lg shadow-sm transition-all hover:scale-105 w-fit"
+            title="Xem video trên TikTok"
+          >
+            <svg viewBox="0 0 24 24" width="13" height="13" fill="currentColor">
+              <path d="M19.59 6.69a4.83 4.83 0 0 1-3.77-4.25V2h-3.45v13.67a2.89 2.89 0 0 1-5.2 1.74 2.89 2.89 0 0 1 2.31-4.64 2.93 2.93 0 0 1 .88.13V9.4a6.84 6.84 0 0 0-1-.05A6.33 6.33 0 0 0 5 20.1a6.34 6.34 0 0 0 10.86-4.43v-7a8.16 8.16 0 0 0 4.77 1.52v-3.4a4.85 4.85 0 0 1-1-.1z" />
+            </svg>
+            <span>Video TikTok</span>
+          </a>
+        )}
+
         <div className="mt-auto flex items-center justify-between">
           <div>
             {product.discount_percent > 0 && (
