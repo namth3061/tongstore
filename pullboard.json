@@ -1,5 +1,5 @@
 {
-  "gate": "",
+  "gate": "node -e 'process.exit(0)'",
   "spec": "SPEC.md",
   "practice": "DOCTRINE.md",
   "worktrees": "inside",
