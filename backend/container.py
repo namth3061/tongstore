@@ -15,6 +15,8 @@ from features.order.order_service import OrderService
 from features.order.order_repo import OrderRepo
 from features.category.category_service import CategoryService
 from features.category.category_repo import CategoryRepo
+from features.category.category_media_service import CategoryMediaService
+from features.category.category_media_repo import CategoryMediaRepo
 from features.customer.customer_service import CustomerService
 from features.customer.customer_repo import CustomerRepo
 from features.unit.unit_service import UnitService
@@ -52,6 +54,10 @@ async def order_service_with_product(db: AsyncSession = Depends(get_db)) -> tupl
 
 async def category_service(db: AsyncSession = Depends(get_db)) -> CategoryService:
     return CategoryService(CategoryRepo(db))
+
+
+async def category_media_service(db: AsyncSession = Depends(get_db)) -> CategoryMediaService:
+    return CategoryMediaService(CategoryMediaRepo(db))
 
 
 async def customer_service(db: AsyncSession = Depends(get_db)) -> CustomerService:

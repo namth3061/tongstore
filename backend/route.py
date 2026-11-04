@@ -19,6 +19,7 @@ from features.user.admin_auth_route import router as admin_auth_router
 from features.user.admin_user_route import router as admin_user_router
 from features.customer.customer_admin_route import router as admin_customer_router
 from features.category.category_admin_route import router as admin_category_router
+from features.category.category_media_admin_route import router as admin_category_media_router
 from features.unit.unit_admin_route import router as admin_unit_router
 from features.product.product_admin_route import router as admin_product_router
 from features.product.product_media_admin_route import router as admin_product_media_router
@@ -55,6 +56,7 @@ api_v1.include_router(admin_auth_router)
 api_v1.include_router(admin_user_router)
 api_v1.include_router(admin_customer_router)
 api_v1.include_router(admin_category_router)
+api_v1.include_router(admin_category_media_router)
 api_v1.include_router(admin_unit_router)
 api_v1.include_router(admin_product_router)
 api_v1.include_router(admin_product_media_router)

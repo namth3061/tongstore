@@ -3,6 +3,7 @@ Concrete CategoryRepository.
 """
 from sqlalchemy import select, func, and_
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import selectinload
 
 from core.baserepo import BaseRepo
 from features.models import Category, Product
@@ -14,9 +15,38 @@ class CategoryRepo(BaseRepo[Category]):
     def __init__(self, session: AsyncSession):
         super().__init__(session, Category)
 
+    async def get_by_id(self, id: str) -> Category | None:
+        stmt = (
+            select(Category)
+            .options(selectinload(Category.media))
+            .where(Category.id == id, Category.deleted_at.is_(None))
+        )
+        result = await self._session.execute(stmt)
+        return result.scalar_one_or_none()
+
+    async def get_all(self, skip: int = 0, limit: int = 100) -> list[Category]:
+        stmt = (
+            select(Category)
+            .options(selectinload(Category.media))
+            .where(Category.deleted_at.is_(None))
+            .offset(skip)
+            .limit(limit)
+        )
+        result = await self._session.execute(stmt)
+        return list(result.scalars().all())
+
+    async def update(self, id: str, **kwargs) -> Category | None:
+        instance = await super().update(id, **kwargs)
+        if instance is None:
+            return None
+        # The base update's refresh() expires media, and a lazy load fails under asyncio.
+        return await self.get_by_id(id)
+
     async def get_by_slug(self, slug: str) -> Category | None:
-        stmt = select(Category).where(
-            and_(Category.slug == slug, Category.deleted_at.is_(None))
+        stmt = (
+            select(Category)
+            .options(selectinload(Category.media))
+            .where(and_(Category.slug == slug, Category.deleted_at.is_(None)))
         )
         result = await self._session.execute(stmt)
         return result.scalar_one_or_none()
@@ -37,6 +67,7 @@ class CategoryRepo(BaseRepo[Category]):
         active = Category.deleted_at.is_(None)
         stmt = (
             select(Category)
+            .options(selectinload(Category.media))
             .where(active)
             .order_by(Category.name)
             .offset(skip)

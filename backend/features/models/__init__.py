@@ -14,6 +14,7 @@ This ``__init__.py`` re-exports everything so that existing callers
 ``from features.models import X`` keep working without any changes.
 """
 from features.category_model import Category
+from features.category.category_media_model import CategoryMedia
 from features.customer_model import Customer
 from features.order_model import Order, OrderItem
 from features.product_model import Product
@@ -27,6 +28,7 @@ from features.superai_order_model import SuperaiOrder
 
 __all__ = [
     "Category",
+    "CategoryMedia",
     "Customer",
     "Order",
     "OrderItem",

@@ -1,6 +1,8 @@
 from pydantic import BaseModel, Field
 from typing import Optional
 
+from features.models import CategoryMedia  # noqa: F401
+
 
 class ProductBase(BaseModel):
     id: int

@@ -7,6 +7,7 @@ This module re-exports everything so existing ``from features.models import X`` 
 continue to work without any changes.
 """
 from features.models import Category  # noqa: F401
+from features.models import CategoryMedia  # noqa: F401
 from features.models import Customer  # noqa: F401
 from features.models import Order  # noqa: F401
 from features.models import OrderItem  # noqa: F401
