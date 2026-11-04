@@ -21,6 +21,7 @@ export default function ProductFormClient({ productId }) {
     discount_percent: '0',
     image: '',
     description: '',
+    tiktok_url: '',
     stock_quantity: '0',
     default_unit: 'Cái',
   });
@@ -176,6 +177,7 @@ export default function ProductFormClient({ productId }) {
           discount_percent: String(p.discount_percent ?? 0),
           image: p.image ?? '',
           description: p.description ?? '',
+          tiktok_url: p.tiktok_url ?? '',
           stock_quantity: String(p.stock_quantity ?? 0),
           default_unit: p.default_unit ?? 'Cái',
         });
@@ -579,6 +581,7 @@ export default function ProductFormClient({ productId }) {
         discount_percent: Number(form.discount_percent || 0),
         image: finalImage,
         description: form.description || undefined,
+        tiktok_url: form.tiktok_url ? form.tiktok_url.trim() : null,
         stock_quantity: Number(form.stock_quantity || 0),
         default_unit: form.default_unit,
         product_units: normalizedUnits.map(u => ({
@@ -727,6 +730,19 @@ export default function ProductFormClient({ productId }) {
                   <div className="px-4 py-3 text-sm text-gray-500">Đang tải trình soạn thảo...</div>
                 )}
               </div>
+            </div>
+
+            <div className="col-span-2">
+              <label className="block text-sm font-medium text-gray-700 mb-1">Link video TikTok</label>
+              <input
+                type="text"
+                name="tiktok_url"
+                value={form.tiktok_url}
+                onChange={handleChange}
+                maxLength={500}
+                placeholder="https://www.tiktok.com/@..."
+                className="w-full px-4 py-2.5 border border-gray-300 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-[#00ab56]"
+              />
             </div>
           </div>
         </div>
