@@ -87,14 +87,6 @@ export default function HomePage() {
 
   const getByCategory = useCallback((id) => products.filter((p) => p.category_id === id), [products]);
 
-  if (loading) {
-    return (
-      <div className="min-h-screen flex items-center justify-center bg-white">
-        <div className="w-12 h-12 border-4 border-[#00ab56] border-t-transparent rounded-full animate-spin" />
-      </div>
-    );
-  }
-
   return (
     <StoreShell
       headerProps={{
@@ -105,7 +97,11 @@ export default function HomePage() {
       }}
     >
       <main className="pt-[140px] md:pt-[150px] lg:pt-[176px] pb-16">
-        {error ? (
+        {loading ? (
+          <div className="min-h-[60vh] flex items-center justify-center">
+            <div className="w-12 h-12 border-4 border-[#00ab56] border-t-transparent rounded-full animate-spin" />
+          </div>
+        ) : error ? (
           <div className="text-center py-20">
             <p className="text-red-500 mb-4">Lỗi: {error}</p>
             <button onClick={() => window.location.reload()} className="px-6 py-2 bg-[#00ab56] text-white rounded-lg">Thử lại</button>
