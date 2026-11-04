@@ -242,6 +242,21 @@ export async function adminDeleteCategory(id) {
   return adminFetch(`/admin/categories/${id}`, { method: 'DELETE' });
 }
 
+export async function adminGetCategoryMedia(categoryId, params = {}) {
+  return normalizeList(await adminFetch(`/admin/categories/${categoryId}/media${query(params)}`), 'data');
+}
+
+export async function adminCreateCategoryMedia(categoryId, data) {
+  return adminFetch(`/admin/categories/${categoryId}/media`, {
+    method: 'POST',
+    body: JSON.stringify(data),
+  });
+}
+
+export async function adminDeleteCategoryMedia(categoryId, mediaId) {
+  return adminFetch(`/admin/categories/${categoryId}/media/${mediaId}`, { method: 'DELETE' });
+}
+
 // ── Products ────────────────────────────────────────────────────────────────────
 
 export async function adminGetProducts(params = {}) {
@@ -704,6 +719,9 @@ export const adminApi = {
   createCategory: adminCreateCategory,
   updateCategory: adminUpdateCategory,
   deleteCategory: adminDeleteCategory,
+  getCategoryMedia: adminGetCategoryMedia,
+  createCategoryMedia: adminCreateCategoryMedia,
+  deleteCategoryMedia: adminDeleteCategoryMedia,
   getProducts: adminGetProducts,
   getProduct: adminGetProduct,
   createProduct: adminCreateProduct,

@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useCallback, useRef, Suspense } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { Search, SlidersHorizontal, X } from 'lucide-react';
+import { Search, SlidersHorizontal, X, ChevronLeft, ChevronRight } from 'lucide-react';
 
 import ProductCard    from '@/components/ProductCard';
 import Pagination    from '@/components/Pagination';
@@ -56,6 +56,99 @@ function Chip({ label, onRemove }) {
       {label}
       <button onClick={onRemove}><X size={12}/></button>
     </span>
+  );
+}
+
+const ALBUM_MAX_TILES = 5;
+
+/** Mosaic spans per tile, so every photo count up to ALBUM_MAX_TILES fills the grid with no holes. */
+function albumTileSpan(index, count) {
+  if (count === 1) return 'col-span-2 md:col-span-4 row-span-2';
+  if (index === 0 || count === 2) return 'col-span-2 row-span-2';
+  if (count === 3 || (count === 4 && index === 1)) return 'col-span-2';
+  return '';
+}
+
+function CategoryAlbum({ category }) {
+  const [failedIds, setFailedIds] = useState([]);
+  const [lightbox,  setLightbox]  = useState(null);
+
+  const photos = (category.media ?? []).filter(
+    (m) => m.is_active !== false && !failedIds.includes(m.id)
+  );
+  const count = photos.length;
+  const tiles = photos.slice(0, ALBUM_MAX_TILES);
+  // A photo failing while open shrinks the list, so clamp rather than index past the end.
+  const current = lightbox === null || count === 0 ? null : Math.min(lightbox, count - 1);
+
+  useEffect(() => {
+    if (current === null) return undefined;
+    const onKey = (e) => {
+      if (e.key === 'Escape') setLightbox(null);
+      if (e.key === 'ArrowLeft')  setLightbox((current - 1 + count) % count);
+      if (e.key === 'ArrowRight') setLightbox((current + 1) % count);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [current, count]);
+
+  if (count === 0) return null;
+
+  const markFailed = (id) => setFailedIds((prev) => [...prev, id]);
+  const altFor = (photo) => photo.alt_text || category.title;
+
+  return (
+    <section aria-label={`Album ảnh ${category.title}`} className="mb-6">
+      <div className="grid grid-cols-2 md:grid-cols-4 auto-rows-[110px] sm:auto-rows-[140px] lg:auto-rows-[170px] gap-2 sm:gap-3">
+        {tiles.map((photo, i) => {
+          const hidden = i === ALBUM_MAX_TILES - 1 ? count - ALBUM_MAX_TILES : 0;
+          return (
+            <button key={photo.id} type="button" onClick={() => setLightbox(i)}
+              aria-label={`Xem ảnh ${i + 1} trong ${count}`}
+              className={`relative group overflow-hidden rounded-xl bg-gray-100 ${albumTileSpan(i, tiles.length)}`}>
+              <img src={photo.url} alt={altFor(photo)} loading="lazy" onError={() => markFailed(photo.id)}
+                className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105" />
+              {hidden > 0 && (
+                <span className="absolute inset-0 flex items-center justify-center bg-black/50 text-white text-xl font-bold">
+                  +{hidden}
+                </span>
+              )}
+            </button>
+          );
+        })}
+      </div>
+
+      {current !== null && (
+        <div role="dialog" aria-modal="true" aria-label={`Album ảnh ${category.title}`}
+          onClick={() => setLightbox(null)}
+          className="fixed inset-0 z-[200] flex items-center justify-center bg-black/90 p-4">
+          <button type="button" onClick={() => setLightbox(null)} aria-label="Đóng"
+            className="absolute top-4 right-4 p-2 text-white/80 hover:text-white">
+            <X size={28} />
+          </button>
+          {count > 1 && (
+            <button type="button" aria-label="Ảnh trước"
+              onClick={(e) => { e.stopPropagation(); setLightbox((current - 1 + count) % count); }}
+              className="absolute left-2 sm:left-4 p-2 text-white/80 hover:text-white">
+              <ChevronLeft size={36} />
+            </button>
+          )}
+          <img src={photos[current].url} alt={altFor(photos[current])}
+            onClick={(e) => e.stopPropagation()} onError={() => markFailed(photos[current].id)}
+            className="max-w-[calc(100%-6rem)] max-h-[85vh] object-contain rounded-lg" />
+          {count > 1 && (
+            <button type="button" aria-label="Ảnh sau"
+              onClick={(e) => { e.stopPropagation(); setLightbox((current + 1) % count); }}
+              className="absolute right-2 sm:right-4 p-2 text-white/80 hover:text-white">
+              <ChevronRight size={36} />
+            </button>
+          )}
+          <p className="absolute bottom-4 left-0 right-0 text-center text-sm text-white/80">
+            {current + 1} / {count}
+          </p>
+        </div>
+      )}
+    </section>
   );
 }
 
@@ -138,7 +231,8 @@ function ProductsContent({
 
   const clearFilters = () => router.push('/san-pham');
 
-  const catTitle    = categories.find((c) => c.id === filters.category)?.title || 'Tất cả sản phẩm';
+  const selectedCategory = categories.find((c) => c.id === filters.category);
+  const catTitle    = selectedCategory?.title || 'Tất cả sản phẩm';
   const selPriceIdx = PRICE_RANGES.findIndex(
     (r) => r.min === filters.priceMin && r.max === filters.priceMax
   );
@@ -158,6 +252,8 @@ function ProductsContent({
         <h1 className="text-2xl font-bold text-gray-900">{catTitle}</h1>
         {hasActive && <span className="text-sm text-gray-500">({total} sản phẩm)</span>}
       </div>
+
+      {selectedCategory && <CategoryAlbum key={selectedCategory.id} category={selectedCategory} />}
 
       {/* Active filter chips */}
       {hasActive && (
