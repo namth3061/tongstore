@@ -273,15 +273,18 @@ export default function App() {
               <div className="flex-1 hidden md:flex flex-col gap-1.5">
                 <div className="flex items-center w-full bg-white border border-gray-300 rounded-lg overflow-hidden focus-within:border-[#00ab56] transition-colors">
                   <div className="pl-3 pr-2 text-gray-500"><Search size={20} /></div>
-                  <input type="text" placeholder="Giày nữ cao cấp bao xịn..." className="flex-1 py-2.5 bg-transparent outline-none text-sm text-gray-900 placeholder-gray-500" />
+                  <input type="text" placeholder="giày bóng rổ, balo elite.." className="flex-1 py-2.5 bg-transparent outline-none text-sm text-gray-900 placeholder-gray-500" />
                   <div className="h-6 w-px bg-gray-300 mx-1"></div>
                   <button className="px-5 py-2.5 text-[#00ab56] font-medium hover:bg-[#00ab56]/10 transition-colors">Tìm kiếm</button>
                 </div>
-                <div className="flex gap-3.5 text-[13px] text-gray-500">
-                  <button onClick={() => scrollToSection('products')} className="hover:text-[#00ab56] transition-colors">giày thể thao</button>
-                  <button onClick={() => scrollToSection('products')} className="hover:text-[#00ab56] transition-colors">túi xách da</button>
-                  <button onClick={() => scrollToSection('products')} className="hover:text-[#00ab56] transition-colors">ví nữ</button>
-                  <button onClick={() => scrollToSection('products')} className="hover:text-[#00ab56] transition-colors">balo thời trang</button>
+                <div className="flex flex-wrap items-center gap-3 text-[13px] text-gray-500">
+                  <button onClick={() => scrollToSection('products')} className="hover:text-[#00ab56] transition-colors">Giày thể thao, bóng rổ</button>
+                  <span className="text-gray-300 select-none">-</span>
+                  <button onClick={() => scrollToSection('products')} className="hover:text-[#00ab56] transition-colors">Phụ kiện</button>
+                  <span className="text-gray-300 select-none">-</span>
+                  <button onClick={() => scrollToSection('products')} className="hover:text-[#00ab56] transition-colors">Balo</button>
+                  <span className="text-gray-300 select-none">-</span>
+                  <button onClick={() => scrollToSection('products')} className="hover:text-[#00ab56] transition-colors">Túi xách</button>
                 </div>
               </div>
 
@@ -343,17 +346,13 @@ export default function App() {
           <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex items-center gap-6 text-[13px]">
             <span className="font-bold text-[#00ab56] uppercase tracking-wide">Cam kết</span>
             <div className="flex items-center gap-4 text-gray-700">
-              <span className="flex items-center gap-1"><ShieldCheck size={16} className="text-[#00ab56]" /> 100% hàng thật</span>
+              <span className="flex items-center gap-1"><ShieldCheck size={16} className="text-[#00ab56]" /> Hàng tốt</span>
               <div className="w-px h-3 bg-gray-300"></div>
-              <span className="flex items-center gap-1"><Truck size={16} className="text-[#00ab56]" /> Freeship mọi đơn</span>
+              <span className="flex items-center gap-1"><Truck size={16} className="text-[#00ab56]" /> Shipcod toàn quốc</span>
               <div className="w-px h-3 bg-gray-300"></div>
-              <span className="flex items-center gap-1"><RotateCcw size={16} className="text-[#00ab56]" /> Hoàn 200% nếu hàng giả</span>
+              <span className="flex items-center gap-1"><Clock size={16} className="text-[#00ab56]" /> Giao nhanh</span>
               <div className="w-px h-3 bg-gray-300"></div>
-              <span className="flex items-center gap-1"><RotateCcw size={16} className="text-[#00ab56]" /> 30 ngày đổi trả</span>
-              <div className="w-px h-3 bg-gray-300"></div>
-              <span className="flex items-center gap-1"><Clock size={16} className="text-[#00ab56]" /> Giao nhanh 2h</span>
-              <div className="w-px h-3 bg-gray-300"></div>
-              <span className="flex items-center gap-1"><Tag size={16} className="text-[#00ab56]" /> Giá siêu rẻ</span>
+              <span className="flex items-center gap-1"><Tag size={16} className="text-[#00ab56]" /> Giá rẻ</span>
             </div>
           </div>
         </div>

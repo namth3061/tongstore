@@ -21,6 +21,7 @@ export default function Header({
   const router = useRouter();
   const { user, isAuthenticated, loading: authLoading } = useAuth();
   const [searchTerm, setSearchTerm] = useState('');
+  const [logoError, setLogoError] = useState(false);
   const [suggestions, setSuggestions] = useState([]);
   const [loadingSuggest, setLoadingSuggest] = useState(false);
   const [showSuggest, setShowSuggest] = useState(false);
@@ -93,8 +94,19 @@ export default function Header({
         <div className="max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8">
           <div className="flex flex-nowrap items-start md:items-center justify-between gap-3 md:gap-8">
             <div className="shrink-0">
-              <Link href="/" className="hover:opacity-80 transition-opacity focus:outline-none">
-                <img src={logoUrl} alt={storeName} className="h-10 sm:h-12" />
+              <Link href="/" className="hover:opacity-80 transition-opacity focus:outline-none flex items-center">
+                {logoError || !logoUrl ? (
+                  <span className="text-2xl font-black tracking-tight text-[#00ab56]">
+                    Tong<span className="text-gray-900">Store</span>
+                  </span>
+                ) : (
+                  <img
+                    src={logoUrl}
+                    alt={storeName}
+                    className="h-10 sm:h-12 object-contain"
+                    onError={() => setLogoError(true)}
+                  />
+                )}
               </Link>
             </div>
 
@@ -116,7 +128,7 @@ export default function Header({
                       setShowSuggest(true);
                     }}
                     onFocus={() => setShowSuggest(true)}
-                    placeholder="Giày nữ cao cấp bao xịn..."
+                    placeholder="giày bóng rổ, balo elite.."
                     className="flex-1 py-2.5 bg-transparent outline-none text-sm text-gray-900 placeholder-gray-500"
                   />
                   <div className="h-6 w-px bg-gray-300 mx-1" />
@@ -147,15 +159,18 @@ export default function Header({
                   </div>
                 )}
               </div>
-              <div className="flex gap-3.5 text-[13px] text-gray-500">
-                {['giày thể thao', 'túi xách da', 'ví nữ', 'balo thời trang'].map((kw) => (
-                  <button
-                    key={kw}
-                    className="hover:text-[#00ab56] transition-colors"
-                    onClick={() => router.push(`/san-pham?q=${encodeURIComponent(kw)}`)}
-                  >
-                    {kw}
-                  </button>
+              <div className="flex flex-wrap items-center gap-3 text-[13px] text-gray-500">
+                {['Giày thể thao, bóng rổ', 'Phụ kiện', 'Balo', 'Túi xách'].map((kw, idx, arr) => (
+                  <span key={kw} className="flex items-center gap-3">
+                    <button
+                      type="button"
+                      className="hover:text-[#00ab56] transition-colors"
+                      onClick={() => router.push(`/san-pham?q=${encodeURIComponent(kw)}`)}
+                    >
+                      {kw}
+                    </button>
+                    {idx < arr.length - 1 && <span className="text-gray-300 select-none">-</span>}
+                  </span>
                 ))}
               </div>
             </div>
@@ -226,7 +241,7 @@ export default function Header({
             <div className="pl-3 pr-2 text-gray-500"><Search size={18} /></div>
             <input
               type="text"
-              placeholder="Tìm kiếm sản phẩm..."
+              placeholder="giày bóng rổ, balo elite.."
               className="flex-1 py-2 bg-transparent outline-none text-sm text-gray-900 placeholder-gray-500"
             />
             <button className="px-4 py-2 bg-[#00ab56] text-white font-medium text-sm hover:bg-[#008a45] transition-colors">
@@ -240,17 +255,13 @@ export default function Header({
         <div className="max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8 flex items-center gap-6 text-[13px]">
           <span className="font-bold text-[#00ab56] uppercase tracking-wide">Cam kết</span>
           <div className="flex items-center gap-4 text-gray-700">
-            <span className="flex items-center gap-1">100% hàng thật</span>
+            <span className="flex items-center gap-1">Hàng tốt</span>
             <div className="w-px h-3 bg-gray-300" />
-            <span className="flex items-center gap-1">Freeship mọi đơn</span>
+            <span className="flex items-center gap-1">Shipcod toàn quốc</span>
             <div className="w-px h-3 bg-gray-300" />
-            <span className="flex items-center gap-1">Hoàn 200% nếu hàng giả</span>
+            <span className="flex items-center gap-1">Giao nhanh</span>
             <div className="w-px h-3 bg-gray-300" />
-            <span className="flex items-center gap-1">30 ngày đổi trả</span>
-            <div className="w-px h-3 bg-gray-300" />
-            <span className="flex items-center gap-1">Giao nhanh 2h</span>
-            <div className="w-px h-3 bg-gray-300" />
-            <span className="flex items-center gap-1">Giá siêu rẻ</span>
+            <span className="flex items-center gap-1">Giá rẻ</span>
           </div>
         </div>
       </div>
