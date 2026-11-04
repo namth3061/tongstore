@@ -8,6 +8,8 @@ import { settingsPayloadToMap } from '@/lib/storeSettingsMap';
 
 const ZALO_BLUE = '#0068ff';
 const PHONE_RED = '#ef4444';
+const MESSENGER_BLUE = '#0084ff';
+const FALLBACK_FACEBOOK_URL = 'https://m.me/tongstore';
 
 /** Khi chưa có `zalo_url` đầy đủ nhưng có SĐT — dựng link zalo.me. */
 function zaloMeUrlFromPhone(raw) {
@@ -25,6 +27,41 @@ function normalizeZaloSetting(z) {
   if (/zalo\.me\//i.test(s)) return `https://${s.replace(/^\/+/, '')}`;
   // Admin có thể nhập chỉ số điện thoại / OA ID — dựng link giống app Zalo.
   return zaloMeUrlFromPhone(s) || '';
+}
+
+/** Giá trị admin nhập được đưa thẳng vào href, nên chỉ nhận http(s), domain Facebook hoặc username — chặn `javascript:`. */
+function normalizeFacebookSetting(raw) {
+  const s = String(raw || '').trim();
+  if (!s) return '';
+  if (/^https?:\/\//i.test(s)) return s;
+  if (/^(www\.|m\.|web\.)?(facebook\.com|fb\.com|fb\.me|m\.me|messenger\.com)(\/|$)/i.test(s)) {
+    return `https://${s}`;
+  }
+  if (/^[\w.-]+$/.test(s)) return `https://m.me/${s}`;
+  return '';
+}
+
+function FacebookFloatingButton({ url }) {
+  if (!url) return null;
+  return (
+    <a
+      href={url}
+      target="_blank"
+      rel="noopener noreferrer"
+      className="group relative flex items-center justify-center w-14 h-14 text-white rounded-full shadow-lg hover:scale-110 transition-transform duration-300"
+      style={{ backgroundColor: MESSENGER_BLUE }}
+      title="Chat qua Facebook Messenger"
+      aria-label="Chat qua Facebook Messenger"
+    >
+      <div className="absolute inset-0 rounded-full bg-blue-400 animate-ping opacity-20 group-hover:hidden" />
+      <svg viewBox="0 0 24 24" className="w-8 h-8 fill-current" aria-hidden="true">
+        <path d="M12 0C5.373 0 0 4.974 0 11.111c0 3.498 1.744 6.614 4.469 8.654V24l4.088-2.242c1.092.301 2.246.464 3.443.464 6.627 0 12-4.975 12-11.111S18.627 0 12 0zm1.191 14.963l-3.055-3.26-5.963 3.26L10.732 8l3.131 3.259L19.752 8l-6.561 6.963z" />
+      </svg>
+      <span className="absolute right-16 bg-white text-gray-800 text-xs font-bold py-2 px-3 rounded-lg shadow-md opacity-0 group-hover:opacity-100 transition-opacity duration-300 whitespace-nowrap pointer-events-none">
+        Chat Facebook ngay!
+      </span>
+    </a>
+  );
 }
 
 function ZaloFloatingButton({ url }) {
@@ -83,6 +120,8 @@ export default function Footer({
     hotline: hotlineSettings,
     phone: phoneSettings,
     zaloUrl: zaloUrlSettings,
+    messengerUrl: messengerUrlSettings,
+    facebookUrl: facebookUrlSettings,
     email: emailSettings,
     address: addressSettings,
   } = siteSettings;
@@ -105,13 +144,25 @@ export default function Footer({
   const hotline = (contactFetch?.hotline ?? hotlineSettings) || hotlineProp;
   const phone = contactFetch?.phone ?? phoneSettings;
   const zaloUrl = contactFetch?.zalo_url ?? zaloUrlSettings;
+  const messengerUrl = contactFetch?.messenger_url || messengerUrlSettings;
+  const facebookUrl = contactFetch?.facebook_url || facebookUrlSettings;
   const email = emailSettings || emailProp;
   const address = addressSettings || addressProp;
 
   /** Khi DB/API chưa có Liên hệ — có thể đặt trong `.env.local`: NEXT_PUBLIC_CONTACT_PHONE=090... */
   const envPhone = (process.env.NEXT_PUBLIC_CONTACT_PHONE || '').trim();
 
-  const { effectiveZaloUrl, showFloating, phoneForBtn, hotlineForBtn } = useMemo(() => {
+  const { effectiveMessengerUrl, effectiveFacebookUrl } = useMemo(() => {
+    const messenger = normalizeFacebookSetting(messengerUrl);
+    const facebook = normalizeFacebookSetting(facebookUrl);
+    return {
+      // Nút chat ưu tiên link Messenger; link "Facebook" ở footer ưu tiên trang Facebook.
+      effectiveMessengerUrl: messenger || facebook || FALLBACK_FACEBOOK_URL,
+      effectiveFacebookUrl: facebook || messenger || FALLBACK_FACEBOOK_URL,
+    };
+  }, [messengerUrl, facebookUrl]);
+
+  const { effectiveZaloUrl, phoneForBtn, hotlineForBtn } = useMemo(() => {
     const z = (zaloUrl || '').trim();
     const h = (hotline || '').trim();
     const p = (phone || '').trim();
@@ -119,22 +170,23 @@ export default function Footer({
     const line = h || p || envPhone;
     const derived = !fromSetting ? zaloMeUrlFromPhone(line) : '';
     const effectiveZaloUrl = fromSetting || derived;
-    const showFloating = Boolean(effectiveZaloUrl || line);
     const hotlineForBtn = h || (!h && !p && envPhone ? envPhone : '');
     const phoneForBtn = p;
-    return { effectiveZaloUrl, showFloating, phoneForBtn, hotlineForBtn };
+    return { effectiveZaloUrl, phoneForBtn, hotlineForBtn };
   }, [zaloUrl, hotline, phone, envPhone]);
 
   const copyrightText = footerText || `Bản quyền thuộc về ${storeName}.`;
 
-  const floating = showFloating ? (
+  // Luôn hiển thị vì nút Messenger có link dự phòng khi chưa cấu hình.
+  const floating = (
     <div className="fixed bottom-6 right-6 flex flex-col gap-4 z-[9999] pointer-events-auto">
+      <FacebookFloatingButton url={effectiveMessengerUrl} />
       {effectiveZaloUrl && <ZaloFloatingButton url={effectiveZaloUrl} />}
       {(phoneForBtn || hotlineForBtn) && (
         <PhoneFloatingButton phone={phoneForBtn} hotline={hotlineForBtn} />
       )}
     </div>
-  ) : null;
+  );
 
   return (
     <>
@@ -175,7 +227,9 @@ export default function Footer({
           <div className="border-t border-gray-200 pt-8 text-center text-gray-500 text-[13px] flex flex-col sm:flex-row justify-between items-center gap-4">
             <p>&copy; {new Date().getFullYear()} {storeName}. {copyrightText}</p>
             <div className="flex space-x-4">
-              {['Instagram','Twitter','Facebook'].map((s)=><a key={s} href="#" className="hover:text-[#00ab56]">{s}</a>)}
+              <a href="#" className="hover:text-[#00ab56]">Instagram</a>
+              <a href="#" className="hover:text-[#00ab56]">Twitter</a>
+              <a href={effectiveFacebookUrl} target="_blank" rel="noopener noreferrer" className="hover:text-[#00ab56]">Facebook</a>
             </div>
           </div>
         </div>
