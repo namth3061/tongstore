@@ -38,6 +38,7 @@ class ProductController:
             "sell_price": p.sell_price,
             "image": p.image,
             "description": p.description,
+            "tiktok_url": p.tiktok_url,
             "stock_quantity": p.stock_quantity,
             "default_unit": p.default_unit,
             "created_at": p.created_at.isoformat() if p.created_at else "",

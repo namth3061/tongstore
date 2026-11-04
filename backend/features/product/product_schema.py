@@ -37,6 +37,7 @@ class ProductBase(BaseModel):
     discount_percent: int = Field(default=0, ge=0, le=100)
     image: str = Field(...)
     description: str | None = None
+    tiktok_url: str | None = None
     # Quản lý tồn kho
     stock_quantity: int = Field(default=0, ge=0)
     default_unit: str = Field(default="Cái", max_length=50)
@@ -106,6 +107,7 @@ class ProductUpdate(BaseModel):
     discount_percent: int | None = Field(None, ge=0, le=100)
     image: str | None = None
     description: str | None = None
+    tiktok_url: str | None = None
     stock_quantity: int | None = Field(None, ge=0)
     default_unit: str | None = Field(None, max_length=50)
     product_units: list[ProductUnitInput] | None = Field(None, min_length=1)

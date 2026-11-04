@@ -17,6 +17,7 @@ class Product(BaseModel):
     discount_percent: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
     image: Mapped[str] = mapped_column(String(500), nullable=False)
     description: Mapped[str | None] = mapped_column(String(1000), nullable=True)
+    tiktok_url: Mapped[str | None] = mapped_column(String(500), nullable=True)
     stock_quantity: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
     default_unit: Mapped[str] = mapped_column(String(50), nullable=False, default="Cái")
 
