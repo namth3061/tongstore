@@ -15,3 +15,4 @@ api_spec.json
 __pycache__/
 *.pyc
 *.pyo
+.claude/worktrees/
